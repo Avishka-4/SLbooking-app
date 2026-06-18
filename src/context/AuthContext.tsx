@@ -1,0 +1,70 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { api } from '../lib/api';
+import { Storage } from '../lib/storage';
+import type { User } from '../lib/types';
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, phone: string) => Promise<void>;
+  logout: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => void;
+  refresh: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      const token = await Storage.getAccessToken();
+      if (!token) {
+        setUser(null);
+        return;
+      }
+      const me = await api.auth.me();
+      setUser(me);
+    } catch {
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh().finally(() => setLoading(false));
+  }, [refresh]);
+
+  const login = async (email: string, password: string) => {
+    const { user: u } = await api.auth.login(email, password);
+    setUser(u);
+  };
+
+  const register = async (name: string, email: string, password: string, phone: string) => {
+    const { user: u } = await api.auth.register(name, email, password, phone);
+    setUser(u);
+  };
+
+  const logout = async () => {
+    await api.auth.logout();
+    setUser(null);
+  };
+
+  const updateUser = (updates: Partial<User>) => {
+    setUser((prev) => (prev ? { ...prev, ...updates } : prev));
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, refresh }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}
