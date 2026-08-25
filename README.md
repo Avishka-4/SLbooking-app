@@ -1,37 +1,37 @@
+# SLbooking mobile app
 
-  # SLbooking app Design
+The Expo/React Native client for the public-user side of SLbooking. It supports Rentals, Lifestyle, Businesses and Lands and communicates only with the deployed Next.js API at `https://slbooking.lk`.
 
+The app does not connect directly to Supabase, AWS, SMTP, OAuth providers or any administrator API. Authentication uses the platform cookie store for the HTTP-only `slb_access` and `slb_refresh` cookies. Administrator accounts are rejected and redirected to the website portal.
 
+## Run locally
 
-  ## What this is
+```bash
+npm install
+npm run android
+```
 
-  - Frontend UI built with **Vite + React + TypeScript**.
-  - The current data/auth/reviews are mostly **mocked** (no real backend API calls yet).
-  - For Android, the app is wrapped using **Capacitor** (WebView) to produce an Android Studio project + APK.
+A native development build is required because persistent HTTP-only cookie support uses a native module; Expo Go is not sufficient. For iOS, run `npx expo run:ios` on macOS.
 
-  ## Project structure (quick)
+The default Android build is arm64-only and self-contained: it embeds the JavaScript bundle and starts without Metro. This prevents a locally installed debug APK from remaining on the native splash screen when `localhost:8081` is unavailable.
 
-  - `src/` — React app source
-    - `src/main.tsx` — entry that mounts the app
-    - `src/app/App.tsx` — root component (currently renders the mobile UI)
-    - `src/app/components/` — reusable components (`ui/` = shadcn/Radix primitives, `mobile/` = mobile screens)
-    - `src/app/pages/` — web-style pages and routes (router definition is in `src/app/routes.ts`)
-    - `src/app/contexts/` — mocked auth/admin/likes/reviews state
-  - `index.html` — Vite HTML template used to boot the app
-  - `dist/` — production build output created by `npm run build` (contains `dist/index.html` + bundled assets)
-  - `android/` — generated Android Studio project (Capacitor)
+For live development with Metro and Fast Refresh, run `npm run android:metro`. If USB networking is not established automatically, run:
 
-  ## Running the code
+```bash
+E:\androidSDK\platform-tools\adb.exe reverse tcp:8081 tcp:8081
+```
 
-  Run `npm i` to install the dependencies.
-  Run `npm run dev` to start the development server.
+For an optimized internal release build, use `npm run android:standalone`. The current release build is debug-signed for internal testing; configure a private production keystore before publishing. Android output targets arm64-v8a phones; publish an Android App Bundle if Google Play must deliver additional architectures.
 
-  ## Build (web)
+The optional React Native New Architecture is disabled because this Windows workspace path exceeds CMake's legacy 260-character generated-file limit when New Architecture codegen is enabled.
 
-  - `npm run build` creates the production build in `dist/`.
+Set `EXPO_PUBLIC_API_URL` only when testing against another compatible Next.js API origin. Production defaults to `https://slbooking.lk`.
 
-  ## Build (Android APK)
+## Important release limits
 
-  - `npm run cap:sync` (builds web + syncs into the Android project)
-  - Open `android/` in Android Studio → Build APK
-  
+- Google/Facebook login and password-reset completion remain unavailable until the backend supports secure mobile deep links, validated return URLs and PKCE/state handling.
+- Listing and sponsored-ad approval remains in the website admin portal; the app only displays returned payment/ad statuses.
+- Messaging polls REST endpoints and has no real-time presence, delivery indicators or push notifications.
+- The app intentionally contains no admin, vehicle, tutoring, reservation, booking, guest-checkout, card-payment, ticket, dispute or cancellation-management flows.
+
+See [MOBILE_RELEASE_CHECKLIST.md](./MOBILE_RELEASE_CHECKLIST.md) for server-side blockers that must be resolved before production release.

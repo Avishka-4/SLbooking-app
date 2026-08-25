@@ -5,13 +5,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { ImageCarousel } from '../../src/components/ImageCarousel';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Story } from '../../src/lib/types';
 import { format } from 'date-fns';
+import { useVideoPlayer, VideoView } from 'expo-video';
+
+function StoryVideo({ url }: { url: string }) {
+  const player = useVideoPlayer(url);
+  return <VideoView player={player} style={styles.video} nativeControls contentFit="contain" />;
+}
 
 export default function StoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +37,7 @@ export default function StoryDetailScreen() {
   if (!story) return null;
 
   const images = story.media_urls?.filter((m) => m.type === 'image').map((m) => m.url) || [];
+  const videos = story.media_urls?.filter((m) => m.type === 'video').map((m) => m.url) || [];
 
   const handleVote = async (vote: 'up' | 'down') => {
     if (!user) { router.push('/(auth)/login'); return; }
@@ -101,6 +108,8 @@ export default function StoryDetailScreen() {
           {/* Body */}
           <Text style={styles.body}>{story.description}</Text>
 
+          {videos.map((url) => <StoryVideo key={url} url={url} />)}
+
           {/* Voting */}
           <View style={[styles.votingCard, Shadow.sm]}>
             <Text style={styles.votingTitle}>Was this helpful?</Text>
@@ -158,6 +167,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.destructiveLight, alignItems: 'center', justifyContent: 'center',
   },
   body: { fontSize: FontSize.base, color: Colors.text.secondary, lineHeight: 26 },
+  video: { width: '100%', height: 220, borderRadius: Radius.lg, backgroundColor: '#0B1511' },
   votingCard: {
     backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.base, gap: Spacing.md,
   },

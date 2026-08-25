@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
@@ -107,7 +107,7 @@ export default function MessagesScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.title}>Messages</Text>
-        <TouchableOpacity style={styles.composeBtn}>
+        <TouchableOpacity style={styles.composeBtn} onPress={() => router.push('/messages/new' as any)}>
           <Ionicons name="create-outline" size={22} color={Colors.primary} />
         </TouchableOpacity>
       </View>

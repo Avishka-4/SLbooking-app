@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import Toast from 'react-native-toast-message';
 import * as Haptics from 'expo-haptics';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { useLikedPosts } from '../../src/context/LikedPostsContext';
 import { ImageCarousel } from '../../src/components/ImageCarousel';
@@ -21,6 +21,7 @@ import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Listing, Review } from '../../src/lib/types';
 import { CATEGORY_LABELS } from '../../src/lib/constants';
+import { googleMapsSearchUrl } from '../../src/lib/config';
 import { formatDistanceToNow, format } from 'date-fns';
 
 const { width } = Dimensions.get('window');
@@ -45,6 +46,7 @@ export default function ListingDetailScreen() {
     try {
       const data = await api.listings.getById(id);
       setListing(data);
+      setReviews(data.reviews || []);
     } catch {
       Toast.show({ type: 'error', text1: 'Could not load listing' });
     } finally {
@@ -58,8 +60,7 @@ export default function ListingDetailScreen() {
   if (!listing) return null;
 
   const liked = isLiked(listing.id);
-  const images = listing.images?.map((img) => img.url) || [];
-  const categoryColor = Colors.categories[listing.category];
+  const images = listing.images || [];
   const priceUnit = listing.price_unit === 'per month' ? '/month'
     : listing.price_unit === 'per day' ? '/day' : '';
 
@@ -70,12 +71,19 @@ export default function ListingDetailScreen() {
   };
 
   const handleContact = async () => {
+    const phoneOnly = listing.created_by_admin && !listing.user_id;
+    if (phoneOnly) {
+      const phone = listing.host_phone || listing.contact_phone;
+      if (phone) await Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`);
+      return;
+    }
     if (!user) { router.push('/(auth)/login'); return; }
+    if (!listing.user_id) return;
     try {
       const conv = await api.conversations.create(listing.user_id, listing.id);
       router.push(`/conversation/${conv.id}`);
-    } catch {
-      Toast.show({ type: 'error', text1: 'Could not start conversation' });
+    } catch (error: any) {
+      Toast.show({ type: 'error', text1: 'Could not start conversation', text2: error?.message });
     }
   };
 
@@ -87,8 +95,7 @@ export default function ListingDetailScreen() {
   };
 
   const handleMapPress = () => {
-    const query = encodeURIComponent(`${listing.address}, ${listing.district}, Sri Lanka`);
-    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+    Linking.openURL(googleMapsSearchUrl(listing.address, listing.district));
   };
 
   const handleReportDelete = () => {
@@ -121,13 +128,23 @@ export default function ListingDetailScreen() {
       setComment('');
       Toast.show({ type: 'success', text1: 'Review posted!' });
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: err?.response?.data?.message || 'Could not post review' });
+      Toast.show({ type: 'error', text1: 'Could not post review', text2: err?.message });
     } finally {
       setSubmittingReview(false);
     }
   };
 
-  const renderSpec = (icon: keyof typeof Ionicons.glyphMap, label: string, value: string | number | boolean) => {
+  const handleDeleteReview = async (reviewId: string) => {
+    try {
+      await api.reviews.delete(reviewId);
+      setReviews((current) => current.filter((review) => review.id !== reviewId));
+      Toast.show({ type: 'success', text1: 'Review deleted' });
+    } catch (error: any) {
+      Toast.show({ type: 'error', text1: 'Could not delete review', text2: error?.message });
+    }
+  };
+
+  const renderSpec = (icon: keyof typeof Ionicons.glyphMap, label: string, value?: string | number | boolean | null) => {
     if (value === undefined || value === null || value === '') return null;
     const display = typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value);
     return (
@@ -221,6 +238,13 @@ export default function ListingDetailScreen() {
             </LinearGradient>
           </TouchableOpacity>
 
+          {!!listing.expires_at && (
+            <View style={styles.expiryRow}>
+              <Ionicons name="time-outline" size={17} color={listing.status === 'expired' ? Colors.destructive : Colors.primary} />
+              <Text style={styles.expiryText}>{listing.status === 'expired' ? 'Expired' : 'Active until'} {format(new Date(listing.expires_at), 'MMM d, yyyy')}</Text>
+            </View>
+          )}
+
           {/* Description */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Description</Text>
@@ -230,7 +254,7 @@ export default function ListingDetailScreen() {
             >
               {listing.description}
             </Text>
-            {listing.description?.length > 200 && (
+            {(listing.description?.length || 0) > 200 && (
               <TouchableOpacity onPress={() => setDescExpanded((e) => !e)}>
                 <Text style={styles.expandLink}>{descExpanded ? 'Show less' : 'Read more'}</Text>
               </TouchableOpacity>
@@ -252,28 +276,18 @@ export default function ListingDetailScreen() {
             </View>
           )}
 
-          {listing.vehicle && (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Vehicle Details</Text>
-              <View style={styles.specsGrid}>
-                {renderSpec('car-outline', 'Type', listing.vehicle.vehicle_type)}
-                {renderSpec('business-outline', 'Make', listing.vehicle.make)}
-                {renderSpec('bookmark-outline', 'Model', listing.vehicle.model)}
-                {renderSpec('calendar-outline', 'Year', listing.vehicle.year)}
-                {renderSpec('speedometer-outline', 'Mileage', `${listing.vehicle.mileage_km?.toLocaleString()} km`)}
-                {renderSpec('flame-outline', 'Fuel', listing.vehicle.fuel_type)}
-                {renderSpec('cog-outline', 'Transmission', listing.vehicle.transmission)}
-                {renderSpec('star-outline', 'Condition', listing.vehicle.condition)}
-              </View>
-            </View>
-          )}
-
           {listing.land && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Land Details</Text>
               <View style={styles.specsGrid}>
                 {renderSpec('layers-outline', 'Type', listing.land.land_type)}
-                {renderSpec('resize-outline', 'Area', `${listing.land.area_perches} perches`)}
+                {renderSpec(
+                  'resize-outline',
+                  'Area',
+                  listing.land.area_perches == null
+                    ? null
+                    : `${listing.land.area_perches} perches (${(Number(listing.land.area_perches) / 160).toFixed(3).replace(/\.?0+$/, '')} acres)`,
+                )}
                 {renderSpec('car-outline', 'Road Access', listing.land.road_access)}
                 {renderSpec('document-outline', 'Deed Type', listing.land.deed_type)}
               </View>
@@ -292,40 +306,36 @@ export default function ListingDetailScreen() {
             </View>
           )}
 
-          {listing.tutoring && (
+          {listing.lifestyle && (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Tutoring Details</Text>
+              <Text style={styles.cardTitle}>Service Details</Text>
               <View style={styles.specsGrid}>
-                {renderSpec('book-outline', 'Subject', listing.tutoring.subject)}
-                {renderSpec('school-outline', 'Level', listing.tutoring.level)}
-                {renderSpec('desktop-outline', 'Mode', listing.tutoring.mode)}
-                {renderSpec('language-outline', 'Languages', listing.tutoring.languages?.join(', '))}
+                {renderSpec('sparkles-outline', 'Service Type', listing.lifestyle.service_type)}
+                {renderSpec('time-outline', 'Availability', typeof listing.lifestyle.availability === 'string' ? listing.lifestyle.availability : undefined)}
               </View>
             </View>
           )}
 
-          {/* Owner Card */}
-          {listing.owner && (
+          {/* Host Card */}
+          {(listing.host_name || listing.host_phone) && (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Posted by</Text>
-              <View style={styles.ownerRow}>
+              <Text style={styles.cardTitle}>Host details</Text>
+              <TouchableOpacity style={styles.ownerRow} disabled={!listing.user_id} onPress={() => listing.user_id && router.push(`/user/${listing.user_id}` as any)} activeOpacity={listing.user_id ? 0.75 : 1}>
                 <Image
-                  source={{ uri: listing.owner.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(listing.owner.name)}&background=10b981&color=fff` }}
+                  source={{ uri: listing.host_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(listing.host_name || 'SLbooking Host')}&background=1F7A5A&color=fff` }}
                   style={styles.ownerAvatar}
                   contentFit="cover"
                 />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.ownerName}>{listing.owner.name}</Text>
-                  <Text style={styles.ownerJoined}>
-                    Member since {format(new Date(listing.owner.joined_date), 'MMM yyyy')}
-                  </Text>
+                  <Text style={styles.ownerName}>{listing.host_name || 'SLbooking Host'}</Text>
+                  {!!listing.host_phone && <Text style={styles.ownerJoined}>{listing.host_phone}</Text>}
                 </View>
-                <TouchableOpacity
-                  style={styles.msgOwnerBtn}
-                  onPress={handleContact}
-                >
-                  <Ionicons name="chatbubble-outline" size={16} color={Colors.primary} />
-                </TouchableOpacity>
+                {!!listing.user_id && <Ionicons name="chevron-forward" size={18} color={Colors.text.tertiary} />}
+              </TouchableOpacity>
+              <View style={styles.contactRow}>
+                {!!(listing.host_phone || listing.contact_phone) && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`tel:${(listing.host_phone || listing.contact_phone || '').replace(/\s+/g, '')}`)}><Ionicons name="call-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Call</Text></TouchableOpacity>}
+                {!!listing.host_email && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`mailto:${listing.host_email}`)}><Ionicons name="mail-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Email</Text></TouchableOpacity>}
+                {!!listing.user_id && !listing.created_by_admin && <TouchableOpacity style={styles.contactPill} onPress={handleContact}><Ionicons name="chatbubble-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Message</Text></TouchableOpacity>}
               </View>
             </View>
           )}
@@ -390,6 +400,11 @@ export default function ListingDetailScreen() {
                   <Text style={styles.reviewDate}>
                     {formatDistanceToNow(new Date(review.created_at), { addSuffix: true })}
                   </Text>
+                  {user?.id === review.reviewer_id && (
+                    <TouchableOpacity onPress={() => handleDeleteReview(review.id)} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={16} color={Colors.destructive} />
+                    </TouchableOpacity>
+                  )}
                 </View>
                 {review.comment && <Text style={styles.reviewComment}>{review.comment}</Text>}
               </View>
@@ -416,9 +431,9 @@ export default function ListingDetailScreen() {
               />
             </TouchableOpacity>
             <Button
-              title="Contact Owner"
+              title={listing.created_by_admin && !listing.user_id ? 'Call Owner' : 'Message Owner'}
               onPress={handleContact}
-              icon={<Ionicons name="chatbubble-outline" size={18} color="#fff" />}
+              icon={<Ionicons name={listing.created_by_admin && !listing.user_id ? 'call-outline' : 'chatbubble-outline'} size={18} color="#fff" />}
               style={styles.contactBtn}
               fullWidth
             />
@@ -485,6 +500,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.borderLight,
   },
   mapBtnText: { fontSize: FontSize.xs, color: Colors.primary, fontWeight: FontWeight.semibold },
+  expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: Colors.primaryLighter, borderRadius: Radius.md, padding: 12 },
+  expiryText: { fontSize: FontSize.sm, color: Colors.text.secondary, fontWeight: FontWeight.medium },
 
   card: {
     backgroundColor: Colors.surface,
@@ -519,6 +536,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryLighter,
     alignItems: 'center', justifyContent: 'center',
   },
+  contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  contactPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Colors.primaryLighter, borderRadius: Radius.full, paddingHorizontal: 13, paddingVertical: 8 },
+  contactPillText: { color: Colors.primaryDarker, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
 
   reviewsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   addReviewLink: { fontSize: FontSize.sm, color: Colors.primary, fontWeight: FontWeight.semibold },

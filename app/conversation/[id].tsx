@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { MessageBubble } from '../../src/components/MessageBubble';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
@@ -104,13 +104,15 @@ export default function ConversationScreen() {
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
+    const type = asset.mimeType || 'image/jpeg';
+    if (!['image/jpeg', 'image/png'].includes(type) || (asset.fileSize && asset.fileSize > 10 * 1024 * 1024)) {
+      Toast.show({ type: 'error', text1: 'Choose a JPG or PNG image up to 10 MB.' });
+      return;
+    }
     setUploading(true);
     try {
-      const filename = asset.uri.split('/').pop() || 'image.jpg';
-      const { upload_url, public_url } = await api.upload.presign(filename, 'image/jpeg', 'message');
-      const blob = await fetch(asset.uri).then((r) => r.blob());
-      await api.upload.uploadToS3(upload_url, blob, 'image/jpeg');
-      const msg = await api.conversations.sendMessage(id!, undefined, public_url);
+      const publicUrl = await api.upload.message({ uri: asset.uri, name: asset.fileName || 'message.jpg', type, size: asset.fileSize });
+      const msg = await api.conversations.sendMessage(id!, '', publicUrl);
       setMessages((prev) => [...prev, msg]);
       flatListRef.current?.scrollToEnd({ animated: true });
     } catch {

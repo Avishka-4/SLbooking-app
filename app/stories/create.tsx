@@ -8,28 +8,38 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import { STORY_CATEGORIES } from '../../src/lib/constants';
+import type { LocalAsset, StoryMedia } from '../../src/lib/types';
+
+type SelectedStoryAsset = LocalAsset & { mediaType: 'image' | 'video' };
 
 export default function CreateStoryScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('General');
-  const [images, setImages] = useState<string[]>([]);
+  const [category, setCategory] = useState('Travel');
+  const [media, setMedia] = useState<SelectedStoryAsset[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const pickImages = async () => {
+  const pickMedia = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ImagePicker.MediaTypeOptions.All,
       allowsMultipleSelection: true,
       quality: 0.8,
-      selectionLimit: 4,
+      selectionLimit: 5,
     });
     if (!res.canceled) {
-      setImages((prev) => [...prev, ...res.assets.map((a) => a.uri)].slice(0, 4));
+      const valid = res.assets.flatMap((asset): SelectedStoryAsset[] => {
+        const type = asset.mimeType || (asset.type === 'video' ? 'video/mp4' : 'image/jpeg');
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'].includes(type);
+        if (!allowed || (asset.fileSize && asset.fileSize > 5 * 1024 * 1024)) return [];
+        return [{ uri: asset.uri, name: asset.fileName || (asset.type === 'video' ? 'story.mp4' : 'story.jpg'), type, size: asset.fileSize, mediaType: asset.type === 'video' ? 'video' : 'image' }];
+      });
+      if (valid.length !== res.assets.length) Toast.show({ type: 'info', text1: 'Some files were skipped', text2: 'Story media must use an allowed format and be no larger than 5 MB.' });
+      setMedia((prev) => [...prev, ...valid].slice(0, 5));
     }
   };
 
@@ -38,19 +48,15 @@ export default function CreateStoryScreen() {
     if (!description.trim()) { Toast.show({ type: 'error', text1: 'Description is required' }); return; }
     setLoading(true);
     try {
-      const media_urls: Array<{ url: string; type: 'image' }> = [];
-      for (const uri of images) {
-        const filename = uri.split('/').pop() || 'img.jpg';
-        const { upload_url, public_url } = await api.upload.presign(filename, 'image/jpeg', 'listing');
-        const blob = await fetch(uri).then((r) => r.blob());
-        await api.upload.uploadToS3(upload_url, blob, 'image/jpeg');
-        media_urls.push({ url: public_url, type: 'image' });
+      const media_urls: StoryMedia[] = [];
+      for (const asset of media) {
+        media_urls.push(await api.upload.storyMedia(asset));
       }
       await api.stories.create({ title: title.trim(), description: description.trim(), category, media_urls });
       Toast.show({ type: 'success', text1: 'Story published!' });
       router.back();
-    } catch {
-      Toast.show({ type: 'error', text1: 'Could not publish story' });
+    } catch (error: any) {
+      Toast.show({ type: 'error', text1: 'Could not publish story', text2: error?.message });
     } finally {
       setLoading(false);
     }
@@ -62,22 +68,22 @@ export default function CreateStoryScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Images */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Add Photos (optional)</Text>
+            <Text style={styles.sectionTitle}>Add Images or Videos (optional)</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imagesRow}>
-              {images.map((uri, i) => (
+              {media.map((asset, i) => (
                 <View key={i} style={styles.imgWrap}>
-                  <Image source={{ uri }} style={styles.img} contentFit="cover" />
+                  {asset.mediaType === 'image' ? <Image source={{ uri: asset.uri }} style={styles.img} contentFit="cover" /> : <View style={[styles.img, styles.videoPreview]}><Ionicons name="videocam" size={28} color="#fff" /><Text style={styles.videoText}>Video</Text></View>}
                   <TouchableOpacity
                     style={styles.removeBtn}
-                    onPress={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                    onPress={() => setMedia((prev) => prev.filter((_, idx) => idx !== i))}
                   >
                     <Ionicons name="close-circle" size={20} color={Colors.destructive} />
                   </TouchableOpacity>
                 </View>
               ))}
-              {images.length < 4 && (
-                <TouchableOpacity style={styles.addImgBtn} onPress={pickImages}>
-                  <Ionicons name="camera-outline" size={26} color={Colors.primary} />
+              {media.length < 5 && (
+                <TouchableOpacity style={styles.addImgBtn} onPress={pickMedia}>
+                  <Ionicons name="images-outline" size={26} color={Colors.primary} />
                   <Text style={styles.addImgText}>Add</Text>
                 </TouchableOpacity>
               )}
@@ -146,6 +152,8 @@ const styles = StyleSheet.create({
   imagesRow: { gap: Spacing.sm },
   imgWrap: { position: 'relative', width: 90, height: 90 },
   img: { width: 90, height: 90, borderRadius: Radius.md },
+  videoPreview: { backgroundColor: Colors.primaryDarker, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  videoText: { color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
   removeBtn: { position: 'absolute', top: -6, right: -6 },
   addImgBtn: {
     width: 90, height: 90, borderRadius: Radius.md,

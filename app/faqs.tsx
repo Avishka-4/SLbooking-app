@@ -6,15 +6,15 @@ import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../src/li
 
 const FAQS = [
   { q: 'How do I create a listing?', a: 'Tap the "+" button in the top right of the Explore screen, or go to your Profile and tap "My Listings". Choose a category and fill in your listing details.' },
-  { q: 'Is it free to post a listing?', a: 'Yes! Basic listings are completely free. You can boost visibility with our ad packages if you want more exposure.' },
-  { q: 'How do I contact a seller?', a: 'Open any listing and tap "Contact Owner" at the bottom. This will start a conversation in our messaging system.' },
+  { q: 'How is a listing activated?', a: 'After creating a listing, choose a package, make a bank transfer and upload the receipt. The listing expiry is applied after the website team approves the payment.' },
+  { q: 'How do I contact an owner?', a: 'Open a listing to call, email or send a website message. Administrator-created phone-only listings show a call action and never start a conversation.' },
   { q: 'How do payments work for ads?', a: 'Choose a package, complete your payment via bank transfer, and upload your payment slip. Our team verifies and activates your ad within 24 hours.' },
   { q: 'Can I edit or delete my listing?', a: 'Yes! Go to My Listings in your profile, find the listing and tap the edit or delete button.' },
-  { q: 'How long does a listing stay active?', a: 'Listings are active based on the package purchased. Basic listings stay active for 30 days and can be renewed.' },
+  { q: 'How long does a listing stay active?', a: 'Duration depends on the live package selected for that category. The app reads current packages from SLbooking and expired listings can be renewed from My Listings.' },
   { q: 'How do I verify my email?', a: 'After registration, we send a 6-digit code to your email. Go to Settings > Verify Email to enter the code.' },
   { q: 'Is SLbooking available across all of Sri Lanka?', a: 'Yes! We cover all 25 districts of Sri Lanka. You can filter listings by district to find what you need locally.' },
-  { q: 'How do tutoring subscriptions work?', a: 'Browse tutoring listings, contact the tutor, agree on terms, and create a subscription. Track your subscription in Profile > Tutoring Plans.' },
-  { q: 'What categories are available?', a: 'We have 6 categories: Rentals, Businesses, Lands, Vehicles, Lifestyle Services, and Tutoring.' },
+  { q: 'Can I make a reservation in the app?', a: 'No. SLbooking currently provides listing discovery and owner contact. There is no booking, reservation or guest-checkout API.' },
+  { q: 'What categories are available?', a: 'The mobile app contains four categories only: Rentals, Lifestyle, Businesses and Lands.' },
 ];
 
 export default function FAQsScreen() {

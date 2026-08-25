@@ -1,38 +1,33 @@
 import * as SecureStore from 'expo-secure-store';
+import type { CheckoutDraft } from './types';
 
-const ACCESS_KEY = 'slb_access';
-const REFRESH_KEY = 'slb_refresh';
+const LEGACY_ACCESS_KEY = 'slb_access';
+const LEGACY_REFRESH_KEY = 'slb_refresh';
+const CHECKOUT_DRAFT_KEY = 'slb_listing_checkout_draft';
 
 export const Storage = {
-  async getAccessToken(): Promise<string | null> {
-    try {
-      return await SecureStore.getItemAsync(ACCESS_KEY);
-    } catch {
-      return null;
-    }
-  },
-
-  async setAccessToken(token: string): Promise<void> {
-    await SecureStore.setItemAsync(ACCESS_KEY, token);
-  },
-
-  async getRefreshToken(): Promise<string | null> {
-    try {
-      return await SecureStore.getItemAsync(REFRESH_KEY);
-    } catch {
-      return null;
-    }
-  },
-
-  async setRefreshToken(token: string): Promise<void> {
-    await SecureStore.setItemAsync(REFRESH_KEY, token);
-  },
-
-  async clearTokens(): Promise<void> {
+  async clearLegacyAuth(): Promise<void> {
     await Promise.all([
-      SecureStore.deleteItemAsync(ACCESS_KEY),
-      SecureStore.deleteItemAsync(REFRESH_KEY),
+      SecureStore.deleteItemAsync(LEGACY_ACCESS_KEY),
+      SecureStore.deleteItemAsync(LEGACY_REFRESH_KEY),
     ]);
+  },
+
+  async saveCheckoutDraft(draft: CheckoutDraft): Promise<void> {
+    await SecureStore.setItemAsync(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+  },
+
+  async getCheckoutDraft(): Promise<CheckoutDraft | null> {
+    try {
+      const value = await SecureStore.getItemAsync(CHECKOUT_DRAFT_KEY);
+      return value ? JSON.parse(value) as CheckoutDraft : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async clearCheckoutDraft(): Promise<void> {
+    await SecureStore.deleteItemAsync(CHECKOUT_DRAFT_KEY);
   },
 
   async setItem(key: string, value: string): Promise<void> {

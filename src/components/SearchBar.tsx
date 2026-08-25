@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, FontSize, FontWeight, Shadow, Spacing } from '../lib/theme';
-import { api } from '../lib/api';
+import { api } from '../lib/mobileApi';
 
 interface SearchBarProps {
   value?: string;

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api } from '../lib/api';
-import { Storage } from '../lib/storage';
+import { api } from '../lib/mobileApi';
 import type { User } from '../lib/types';
+import { Storage } from '../lib/storage';
 
 interface AuthContextType {
   user: User | null;
@@ -21,14 +21,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const token = await Storage.getAccessToken();
-      if (!token) {
-        setUser(null);
-        return;
-      }
+      await Storage.clearLegacyAuth();
+      await api.session.loadCookieJar();
       const me = await api.auth.me();
       setUser(me);
-    } catch {
+    } catch (error: any) {
+      if (error?.status !== 401) console.warn('[SLbooking] Session restore failed:', error?.message);
       setUser(null);
     }
   }, []);
@@ -57,7 +55,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, refresh }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        updateUser,
+        refresh,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

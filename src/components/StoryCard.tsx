@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Radius, FontSize, FontWeight, Shadow, Spacing } from '../lib/theme';
 import type { Story } from '../lib/types';
-import { api } from '../lib/api';
+import { api } from '../lib/mobileApi';
 import { useAuth } from '../context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
 

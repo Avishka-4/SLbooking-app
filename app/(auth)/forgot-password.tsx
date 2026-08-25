@@ -1,32 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
-import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 
 export default function ForgotPasswordScreen() {
-  const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const handleSubmit = async () => {
-    if (!email.trim()) return;
-    setLoading(true);
-    try {
-      await api.auth.resetPassword(email.trim().toLowerCase());
-      setSent(true);
-    } catch {
-      Toast.show({ type: 'error', text1: 'Error', text2: 'Could not send reset email' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -41,39 +21,15 @@ export default function ForgotPasswordScreen() {
             <Ionicons name="key-outline" size={40} color={Colors.primary} />
           </View>
 
-          {sent ? (
-            <View style={styles.sentState}>
-              <Ionicons name="checkmark-circle" size={64} color={Colors.primary} />
-              <Text style={styles.title}>Email Sent!</Text>
-              <Text style={styles.desc}>
-                We've sent a password reset link to {email}. Check your inbox.
-              </Text>
-              <Button title="Back to Login" onPress={() => router.push('/(auth)/login')} fullWidth style={{ marginTop: 24 }} />
-            </View>
-          ) : (
-            <>
-              <Text style={styles.title}>Forgot Password?</Text>
-              <Text style={styles.desc}>
-                Enter your email and we'll send you a link to reset your password.
-              </Text>
-              <View style={styles.form}>
-                <Input
-                  label="Email"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  leftIcon={<Ionicons name="mail-outline" size={20} color={Colors.text.tertiary} />}
-                  placeholder="you@example.com"
-                />
-                <Button title="Send Reset Link" onPress={handleSubmit} loading={loading} fullWidth size="lg" />
-              </View>
-              <TouchableOpacity onPress={() => router.back()} style={styles.backLink}>
-                <Ionicons name="arrow-back" size={16} color={Colors.primary} />
-                <Text style={styles.backLinkText}>Back to login</Text>
-              </TouchableOpacity>
-            </>
-          )}
+          <Text style={styles.title}>Password reset</Text>
+          <Text style={styles.desc}>
+            Mobile password reset is not available yet because reset links currently return to the website. It will be enabled after secure SLbooking app links are released.
+          </Text>
+          <View style={styles.notice}>
+            <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
+            <Text style={styles.noticeText}>This prevents a reset session from being opened in the wrong app or browser.</Text>
+          </View>
+          <Button title="Back to Login" onPress={() => router.replace('/(auth)/login')} fullWidth style={{ marginTop: 24 }} />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -100,8 +56,8 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold, color: Colors.text.primary, textAlign: 'center' },
   desc: { fontSize: FontSize.base, color: Colors.text.secondary, textAlign: 'center', marginTop: 8, lineHeight: 22 },
-  form: { width: '100%', gap: Spacing.md, marginTop: Spacing.xl },
-  sentState: { alignItems: 'center', gap: Spacing.md },
+  notice: { flexDirection: 'row', gap: 10, backgroundColor: Colors.primaryLighter, borderRadius: Radius.md, padding: 14, marginTop: Spacing.xl },
+  noticeText: { flex: 1, color: Colors.text.secondary, fontSize: FontSize.sm, lineHeight: 20 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: Spacing.lg },
   backLinkText: { color: Colors.primary, fontWeight: FontWeight.semibold, fontSize: FontSize.base },
 });

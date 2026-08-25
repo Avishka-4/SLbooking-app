@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Badge } from '../../src/components/ui/Badge';
@@ -35,7 +35,11 @@ export default function PaymentsScreen() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   if (loading) return <LoadingSpinner fullScreen />;
 
@@ -73,6 +77,9 @@ export default function PaymentsScreen() {
         data={payments}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
+        ListHeaderComponent={payments.some((payment) => payment.status === 'pending' || payment.status === 'pending_verification') ? (
+          <View style={styles.pendingNote}><Ionicons name="time-outline" size={18} color={Colors.warning} /><Text style={styles.pendingText}>Pending transfers are checked automatically while this screen is open.</Text></View>
+        ) : null}
         ListEmptyComponent={
           <EmptyState
             icon="receipt-outline"
@@ -109,4 +116,6 @@ const styles = StyleSheet.create({
   ref: { flex: 1, fontSize: FontSize.xs, color: Colors.text.tertiary },
   date: { fontSize: FontSize.xs, color: Colors.text.tertiary },
   method: { fontSize: FontSize.xs, color: Colors.text.secondary },
+  pendingNote: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: Colors.warningLight, borderRadius: Radius.md, padding: 12, marginBottom: Spacing.sm },
+  pendingText: { flex: 1, fontSize: FontSize.xs, color: Colors.text.secondary, lineHeight: 17 },
 });

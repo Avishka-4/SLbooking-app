@@ -15,8 +15,6 @@ import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 
-const { height } = Dimensions.get('window');
-
 export default function LoginScreen() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
@@ -58,11 +56,29 @@ export default function LoginScreen() {
       router.replace('/(tabs)');
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const msg = err?.response?.data?.message || 'Invalid credentials';
+      const msg = err?.message || 'Invalid credentials';
       Toast.show({ type: 'error', text1: 'Login failed', text2: msg });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleLogin = () => {
+    Haptics.selectionAsync();
+    Toast.show({
+      type: 'info',
+      text1: 'Google sign-in is being prepared',
+      text2: 'It will be enabled after secure mobile deep-link support is released.',
+    });
+  };
+
+  const handleFacebookLogin = () => {
+    Haptics.selectionAsync();
+    Toast.show({
+      type: 'info',
+      text1: 'Facebook sign-in is being prepared',
+      text2: 'It will be enabled after secure mobile deep-link support is released.',
+    });
   };
 
   return (
@@ -71,10 +87,26 @@ export default function LoginScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
+            {/* Top Bar with Skip/Guest Button */}
+            <View style={styles.topBar}>
+              <View style={{ flex: 1 }} />
+              <TouchableOpacity
+                style={styles.skipBtn}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  router.replace('/(tabs)');
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.skipText}>Explore as Guest</Text>
+                <Ionicons name="arrow-forward" size={15} color={Colors.primary} />
+              </TouchableOpacity>
+            </View>
+
             {/* Logo */}
             <Animated.View style={[styles.logoWrap, { transform: [{ scale: logoScale }] }]}>
               <Image
-                source={require('../../assets/logo.png')}
+                source={require('../../assets/company-logo-splash.png')}
                 style={styles.logo}
                 contentFit="contain"
               />
@@ -123,9 +155,49 @@ export default function LoginScreen() {
                 <Button title="Sign In" onPress={handleLogin} loading={loading} fullWidth size="lg" />
               </View>
 
+              {/* Social Login Divider */}
               <View style={styles.divider}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
+                <Text style={styles.dividerText}>or continue with</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              {/* Social Login Buttons */}
+              <View style={styles.socialRow}>
+                <TouchableOpacity
+                  style={[styles.socialBtn, Shadow.sm]}
+                  onPress={handleGoogleLogin}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="logo-google" size={18} color="#EA4335" />
+                  <Text style={styles.socialBtnText}>Google</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.socialBtn, Shadow.sm]}
+                  onPress={handleFacebookLogin}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="logo-facebook" size={18} color="#1877F2" />
+                  <Text style={styles.socialBtnText}>Facebook</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.oauthNote}>Secure mobile callbacks are required before social sign-in can open.</Text>
+
+              {/* Continue as Guest Button */}
+              <TouchableOpacity
+                style={styles.guestBtn}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  router.replace('/(tabs)');
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="compass-outline" size={18} color={Colors.text.secondary} />
+                <Text style={styles.guestBtnText}>Continue as Guest</Text>
+              </TouchableOpacity>
+
+              <View style={styles.dividerCompact}>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -165,8 +237,28 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingBottom: 40, paddingHorizontal: Spacing.base },
 
-  logoWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 8 },
-  logo: { width: 200, height: 120 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+  },
+  skipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primaryLighter,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  skipText: {
+    fontSize: FontSize.xs,
+    color: Colors.primary,
+    fontWeight: FontWeight.bold,
+  },
+
+  logoWrap: { alignItems: 'center', paddingTop: 8, paddingBottom: 8 },
+  logo: { width: 200, height: 110 },
   tagline: { fontSize: FontSize.sm, color: Colors.text.secondary, marginTop: 4, fontWeight: FontWeight.medium },
 
   card: {
@@ -187,12 +279,57 @@ const styles = StyleSheet.create({
 
   divider: {
     flexDirection: 'row', alignItems: 'center',
-    gap: Spacing.sm, marginVertical: Spacing.lg,
+    gap: Spacing.sm, marginTop: Spacing.lg, marginBottom: Spacing.md,
+  },
+  dividerCompact: {
+    marginVertical: Spacing.sm,
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: Colors.border },
-  dividerText: { fontSize: FontSize.sm, color: Colors.text.tertiary },
+  dividerText: { fontSize: FontSize.xs, color: Colors.text.tertiary, textTransform: 'uppercase', letterSpacing: 0.5 },
 
-  registerBtn: { flexDirection: 'row', justifyContent: 'center', paddingVertical: 4 },
+  socialRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  socialBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.xl,
+    paddingVertical: 12,
+  },
+  socialBtnText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text.primary,
+  },
+  oauthNote: { fontSize: FontSize.xs, color: Colors.text.tertiary, textAlign: 'center', marginBottom: Spacing.sm },
+
+  guestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginTop: 4,
+  },
+  guestBtnText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text.secondary,
+  },
+
+  registerBtn: { flexDirection: 'row', justifyContent: 'center', paddingVertical: 4, marginTop: 4 },
   registerText: { fontSize: FontSize.base, color: Colors.text.secondary },
   registerLink: { fontSize: FontSize.base, color: Colors.primary, fontWeight: FontWeight.bold },
 

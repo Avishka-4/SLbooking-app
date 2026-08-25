@@ -25,6 +25,7 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
   {
     title: 'My Listings',
     items: [
+      { icon: 'add-circle-outline', label: 'Post a Listing', sub: 'Choose one of four categories', route: '/create-listing', requiresAuth: true },
       { icon: 'home-outline', label: 'My Listings', sub: 'Manage your posts', route: '/profile/hosted-by-me', requiresAuth: true },
       { icon: 'heart-outline', label: 'Saved Listings', sub: 'Your liked posts', route: '/profile/liked-posts', requiresAuth: true },
     ],
@@ -33,7 +34,7 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
     title: 'Advertising',
     items: [
       { icon: 'megaphone-outline', label: 'Manage Ads', sub: 'Your active ads', route: '/profile/manage-ads', requiresAuth: true },
-      { icon: 'add-circle-outline', label: 'Create Ad', sub: 'Boost your listing', route: '/profile/create-ad', requiresAuth: true },
+      { icon: 'add-circle-outline', label: 'Create Ad', sub: 'Launch a sponsored campaign', route: '/profile/create-sponsored-ad', requiresAuth: true },
       { icon: 'pricetag-outline', label: 'Ad Packages', sub: 'View pricing', route: '/ad-pricing' },
     ],
   },
@@ -41,7 +42,6 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
     title: 'Finance',
     items: [
       { icon: 'receipt-outline', label: 'Payment History', sub: 'Your transactions', route: '/profile/payments', requiresAuth: true },
-      { icon: 'school-outline', label: 'Tutoring Plans', sub: 'Your subscriptions', route: '/profile/tutoring-subscription', requiresAuth: true },
     ],
   },
   {
@@ -50,6 +50,7 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
       { icon: 'newspaper-outline', label: 'Community Stories', route: '/stories/index' },
       { icon: 'help-circle-outline', label: 'FAQs', route: '/faqs' },
       { icon: 'headset-outline', label: 'Support', route: '/support' },
+      { icon: 'shield-checkmark-outline', label: 'Privacy & Legal', route: '/legal/privacy' },
     ],
   },
 ];
@@ -92,7 +93,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
-        <LinearGradient colors={['#059669', '#10b981']} style={styles.header}>
+        <LinearGradient colors={[Colors.primaryDarker, Colors.primaryDark, Colors.primary]} style={styles.header}>
           <View style={styles.headerContent}>
             <View style={styles.avatarSection}>
               <View style={styles.avatarWrap}>

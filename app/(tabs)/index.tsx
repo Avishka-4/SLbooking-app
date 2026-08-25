@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { ListingCard } from '../../src/components/ListingCard';
 import { CategoryCard } from '../../src/components/CategoryCard';
@@ -21,7 +21,7 @@ import type { Listing, Story } from '../../src/lib/types';
 import { SL_DISTRICTS } from '../../src/lib/constants';
 
 const { width } = Dimensions.get('window');
-const CATEGORIES = ['rental', 'business', 'land', 'vehicle', 'lifestyle', 'tutoring'];
+const CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
 
 function AnimatedSection({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -98,11 +98,11 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
       >
         {/* Hero Header */}
-        <LinearGradient colors={['#047857', '#059669', '#10b981']} style={styles.hero}>
+        <LinearGradient colors={[Colors.primaryDarker, Colors.primaryDark, Colors.primary]} style={styles.hero}>
           {/* Top row: logo + avatar */}
           <View style={styles.heroTop}>
             <Image
-              source={require('../../assets/logo.png')}
+              source={require('../../assets/company-logo-splash.png')}
               style={styles.heroLogo}
               contentFit="contain"
               tintColor="#ffffff"
@@ -136,7 +136,7 @@ export default function HomeScreen() {
           {/* Search */}
           <View style={styles.searchWrap}>
             <SearchBar
-              placeholder="Search rentals, vehicles, businesses..."
+              placeholder="Search rentals, lifestyle, businesses or lands..."
               readOnly
               onPress={() => { Haptics.selectionAsync(); router.push('/(tabs)/explore'); }}
             />
@@ -147,7 +147,7 @@ export default function HomeScreen() {
             {[
               { value: '10K+', label: 'Listings', icon: 'list-outline' },
               { value: '25', label: 'Districts', icon: 'map-outline' },
-              { value: '6', label: 'Categories', icon: 'grid-outline' },
+              { value: '4', label: 'Categories', icon: 'grid-outline' },
             ].map(({ value, label, icon }) => (
               <View key={label} style={styles.statItem}>
                 <Ionicons name={icon as any} size={16} color="rgba(255,255,255,0.8)" />
@@ -187,30 +187,30 @@ export default function HomeScreen() {
           <View style={[styles.section, styles.quickActions]}>
             <PressableCard
               style={[styles.quickCard, { backgroundColor: Colors.primaryLighter }]}
-              onPress={() => user ? router.push('/create-listing/rental') : router.push('/(auth)/login')}
+              onPress={() => user ? router.push('/create-listing' as any) : router.push('/(auth)/login')}
             >
               <LinearGradient colors={[Colors.primary, Colors.primaryDark]} style={styles.quickIcon}>
                 <Ionicons name="add-circle-outline" size={22} color="#fff" />
               </LinearGradient>
               <View style={{ flex: 1 }}>
                 <Text style={styles.quickTitle}>Post Listing</Text>
-                <Text style={styles.quickSub}>Free & quick</Text>
+                <Text style={styles.quickSub}>Choose a live package</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={Colors.primaryDark} />
             </PressableCard>
 
             <PressableCard
-              style={[styles.quickCard, { backgroundColor: '#ede9fe' }]}
+              style={[styles.quickCard, { backgroundColor: '#F4E4E9' }]}
               onPress={() => router.push('/stories/index')}
             >
-              <LinearGradient colors={['#8b5cf6', '#7c3aed']} style={styles.quickIcon}>
+              <LinearGradient colors={['#A5566E', '#7D4054']} style={styles.quickIcon}>
                 <Ionicons name="newspaper-outline" size={20} color="#fff" />
               </LinearGradient>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.quickTitle, { color: '#5b21b6' }]}>Community</Text>
+                <Text style={[styles.quickTitle, { color: '#7D4054' }]}>Community</Text>
                 <Text style={styles.quickSub}>Read stories</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color="#7c3aed" />
+              <Ionicons name="chevron-forward" size={16} color="#7D4054" />
             </PressableCard>
           </View>
         </AnimatedSection>
@@ -316,7 +316,7 @@ export default function HomeScreen() {
               style={styles.adBanner}
               onPress={() => router.push('/ad-pricing')}
             >
-              <LinearGradient colors={['#059669', '#0d9488']} style={styles.adBannerGrad}>
+              <LinearGradient colors={[Colors.primaryDark, Colors.primary, '#315F78']} style={styles.adBannerGrad}>
                 <View style={styles.adContent}>
                   <Ionicons name="megaphone-outline" size={28} color="#fff" />
                   <View style={{ flex: 1 }}>

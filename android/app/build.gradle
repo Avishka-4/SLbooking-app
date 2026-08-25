@@ -3,6 +3,7 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+def slbookingUseMetro = (findProperty("slbookingUseMetro") ?: "false").toBoolean()
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -32,7 +33,10 @@ react {
     //   The list of variants to that are debuggable. For those we're going to
     //   skip the bundling of the JS bundle and the assets. By default is just 'debug'.
     //   If you add flavors like lite, prod, etc. you'll have to list your debuggableVariants.
-    // debuggableVariants = ["liteDebug", "prodDebug"]
+    // Default debug APKs are deliberately self-contained so they never stall on
+    // the native splash while looking for localhost:8081. Opt into Metro only
+    // for live development with -PslbookingUseMetro=true.
+    debuggableVariants = slbookingUseMetro ? ["debug"] : []
 
     /* Bundling */
     //   A list containing the node command and its flags. Default is just 'node'.
@@ -95,7 +99,13 @@ android {
         versionCode 1
         versionName "1.0.0"
 
+        // A single ABI cuts out duplicate React Native, Hermes and Expo binaries.
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+        buildConfigField "boolean", "USE_METRO", slbookingUseMetro.toString()
     }
     signingConfigs {
         debug {

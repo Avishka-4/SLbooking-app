@@ -1,30 +1,19 @@
-import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as SplashScreen from 'expo-splash-screen';
 import Toast from 'react-native-toast-message';
 import { AuthProvider } from '../src/context/AuthContext';
 import { LikedPostsProvider } from '../src/context/LikedPostsContext';
 import { Colors } from '../src/lib/theme';
-import AppSplashScreen from '../src/components/SplashScreen';
-
-SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [showSplash, setShowSplash] = useState(true);
-
-  useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
           <LikedPostsProvider>
-            <StatusBar style={showSplash ? 'light' : 'dark'} backgroundColor={showSplash ? '#10b981' : Colors.background} />
+            <StatusBar style="dark" backgroundColor={Colors.background} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -40,6 +29,10 @@ export default function RootLayout() {
               <Stack.Screen
                 name="conversation/[id]"
                 options={{ headerShown: true, headerTitle: 'Chat', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+              />
+              <Stack.Screen
+                name="create-listing/index"
+                options={{ headerShown: true, headerTitle: 'Choose Category', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
                 name="create-listing/[category]"
@@ -70,12 +63,20 @@ export default function RootLayout() {
                 options={{ headerShown: true, headerTitle: 'Manage Ads', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
-                name="profile/create-ad"
+                name="profile/create-sponsored-ad"
                 options={{ headerShown: true, headerTitle: 'Create Ad', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
-                name="profile/tutoring-subscription"
-                options={{ headerShown: true, headerTitle: 'Tutoring Subscription', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+                name="messages/new"
+                options={{ headerShown: true, headerTitle: '', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+              />
+              <Stack.Screen
+                name="user/[id]"
+                options={{ headerShown: true, headerTitle: 'Profile', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+              />
+              <Stack.Screen
+                name="checkout/listing"
+                options={{ headerShown: true, headerTitle: 'Listing Payment', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
                 name="stories/index"
@@ -101,10 +102,13 @@ export default function RootLayout() {
                 name="support"
                 options={{ headerShown: true, headerTitle: 'Support', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
+              <Stack.Screen
+                name="legal/[slug]"
+                options={{ headerShown: true, headerTitle: 'Policies', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+              />
               <Stack.Screen name="+not-found" />
             </Stack>
             <Toast />
-            {showSplash && <AppSplashScreen onFinish={() => setShowSplash(false)} />}
           </LikedPostsProvider>
         </AuthProvider>
       </SafeAreaProvider>

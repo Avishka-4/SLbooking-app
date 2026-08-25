@@ -8,26 +8,28 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { ListingCard } from '../../src/components/ListingCard';
 import { SearchBar } from '../../src/components/SearchBar';
 import { EmptyState } from '../../src/components/EmptyState';
 import { SkeletonCard } from '../../src/components/ui/LoadingSpinner';
 import { Button } from '../../src/components/ui/Button';
+import { SponsoredAdCard } from '../../src/components/SponsoredAdCard';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
-import type { Listing, ListingCategory, FilterOptions } from '../../src/lib/types';
+import type { Listing, ListingCategory, FilterOptions, SponsoredAd } from '../../src/lib/types';
 import {
   CATEGORY_LABELS, SL_DISTRICTS, PROPERTY_TYPES,
-  VEHICLE_TYPES, FUEL_TYPES, LAND_TYPES, LIFESTYLE_SERVICES, TUTORING_SUBJECTS,
+  LAND_TYPES, LIFESTYLE_SERVICES, BUSINESS_TYPES,
 } from '../../src/lib/constants';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const ALL_CATEGORIES = ['rental', 'business', 'land', 'vehicle', 'lifestyle', 'tutoring'];
+const ALL_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ category?: string; district?: string; featured?: string }>();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [ads, setAds] = useState<SponsoredAd[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,6 +92,16 @@ export default function ExploreScreen() {
   }, [buildParams]);
 
   useEffect(() => { loadListings(1); }, [activeCategory, district, search, filters]);
+  useEffect(() => { api.ads.getAll().then(setAds).catch(() => setAds([])); }, []);
+
+  const feedItems = React.useMemo(() => {
+    const result: Array<{ kind: 'listing'; value: Listing } | { kind: 'ad'; value: SponsoredAd }> = [];
+    listings.forEach((listing, index) => {
+      result.push({ kind: 'listing', value: listing });
+      if ((index + 1) % 5 === 0 && ads.length) result.push({ kind: 'ad', value: ads[Math.floor(index / 5) % ads.length] });
+    });
+    return result;
+  }, [listings, ads]);
 
   const onRefresh = () => { setRefreshing(true); loadListings(1); };
   const loadMore = () => { if (!loadingMore && hasMore) loadListings(page + 1, true); };
@@ -175,7 +187,7 @@ export default function ExploreScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Explore</Text>
         <TouchableOpacity
-          onPress={() => { Haptics.selectionAsync(); router.push('/create-listing/rental'); }}
+          onPress={() => { Haptics.selectionAsync(); router.push('/create-listing' as any); }}
           style={styles.addBtn}
         >
           <Ionicons name="add" size={20} color="#fff" />
@@ -191,12 +203,12 @@ export default function ExploreScreen() {
         </View>
       ) : (
         <FlatList
-          data={listings}
+          data={feedItems}
           numColumns={2}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item, index) => `${item.kind}-${item.value.id}-${index}`}
           renderItem={({ item, index }) => (
             <View style={[styles.col, index % 2 === 0 ? { paddingRight: 6 } : { paddingLeft: 6 }]}>
-              <ListingCard listing={item} />
+              {item.kind === 'listing' ? <ListingCard listing={item.value} /> : <SponsoredAdCard ad={item.value} />}
             </View>
           )}
           ListHeaderComponent={<ListHeader />}
@@ -257,37 +269,42 @@ export default function ExploreScreen() {
               </>
             )}
 
-            {(activeCategory === 'vehicle' || !activeCategory) && (
+            {(activeCategory === 'land' || !activeCategory) && (
               <>
-                <Text style={styles.filterLabel}>Vehicle Type</Text>
+                <Text style={styles.filterLabel}>Land Type</Text>
                 <View style={styles.chipGrid}>
-                  {VEHICLE_TYPES.map((t) => (
+                  {LAND_TYPES.map((t) => (
                     <FilterChip key={t} label={t}
-                      active={tempFilters.vehicle_type === t}
-                      onPress={() => setTempFilters((p) => ({ ...p, vehicle_type: p.vehicle_type === t ? undefined : t }))}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.filterLabel}>Fuel Type</Text>
-                <View style={styles.chipGrid}>
-                  {FUEL_TYPES.map((t) => (
-                    <FilterChip key={t} label={t}
-                      active={tempFilters.fuel_type === t}
-                      onPress={() => setTempFilters((p) => ({ ...p, fuel_type: p.fuel_type === t ? undefined : t }))}
+                      active={tempFilters.land_type === t}
+                      onPress={() => setTempFilters((p) => ({ ...p, land_type: p.land_type === t ? undefined : t }))}
                     />
                   ))}
                 </View>
               </>
             )}
 
-            {(activeCategory === 'tutoring' || !activeCategory) && (
+            {(activeCategory === 'lifestyle' || !activeCategory) && (
               <>
-                <Text style={styles.filterLabel}>Subject</Text>
+                <Text style={styles.filterLabel}>Service Type</Text>
                 <View style={styles.chipGrid}>
-                  {TUTORING_SUBJECTS.slice(0, 8).map((s) => (
-                    <FilterChip key={s} label={s}
-                      active={tempFilters.subject === s}
-                      onPress={() => setTempFilters((p) => ({ ...p, subject: p.subject === s ? undefined : s }))}
+                  {LIFESTYLE_SERVICES.map((t) => (
+                    <FilterChip key={t} label={t}
+                      active={tempFilters.service_type === t}
+                      onPress={() => setTempFilters((p) => ({ ...p, service_type: p.service_type === t ? undefined : t }))}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
+
+            {(activeCategory === 'business' || !activeCategory) && (
+              <>
+                <Text style={styles.filterLabel}>Business Type</Text>
+                <View style={styles.chipGrid}>
+                  {BUSINESS_TYPES.map((type) => (
+                    <FilterChip key={type} label={type}
+                      active={tempFilters.business_type === type}
+                      onPress={() => setTempFilters((p) => ({ ...p, business_type: p.business_type === type ? undefined : type }))}
                     />
                   ))}
                 </View>

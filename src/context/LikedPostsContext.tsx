@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api } from '../lib/api';
+import { api } from '../lib/mobileApi';
 import { useAuth } from './AuthContext';
 
 interface LikedPostsContextType {

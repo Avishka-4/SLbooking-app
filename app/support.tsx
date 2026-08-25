@@ -9,28 +9,22 @@ import Toast from 'react-native-toast-message';
 import { Input } from '../src/components/ui/Input';
 import { Button } from '../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../src/lib/theme';
+import { SUPPORT } from '../src/lib/config';
 
 const SUPPORT_OPTIONS = [
   {
     icon: 'mail-outline' as const,
     title: 'Email Support',
-    subtitle: 'support@slbooking.lk',
-    action: () => Linking.openURL('mailto:support@slbooking.lk'),
+    subtitle: SUPPORT.email,
+    action: () => Linking.openURL(`mailto:${SUPPORT.email}`),
     color: Colors.info,
   },
   {
     icon: 'call-outline' as const,
     title: 'Phone Support',
-    subtitle: '+94 11 234 5678',
-    action: () => Linking.openURL('tel:+94112345678'),
+    subtitle: SUPPORT.phoneDisplay,
+    action: () => Linking.openURL(SUPPORT.phoneUrl),
     color: Colors.success,
-  },
-  {
-    icon: 'logo-whatsapp' as const,
-    title: 'WhatsApp',
-    subtitle: 'Chat with us',
-    action: () => Linking.openURL('https://wa.me/94770000000'),
-    color: '#25d366',
   },
 ];
 
@@ -48,7 +42,7 @@ export default function SupportScreen() {
     setSending(true);
     try {
       await Linking.openURL(
-        `mailto:support@slbooking.lk?subject=Support Request from ${encodeURIComponent(name)}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`)}`
+        `mailto:${SUPPORT.email}?subject=SLbooking question from ${encodeURIComponent(name)}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`)}`
       );
       setName(''); setEmail(''); setMessage('');
       Toast.show({ type: 'success', text1: 'Message prepared!', text2: 'Your email app will open.' });
@@ -68,7 +62,7 @@ export default function SupportScreen() {
               <Ionicons name="headset" size={36} color={Colors.primary} />
             </View>
             <Text style={styles.heroTitle}>We're here to help</Text>
-            <Text style={styles.heroSub}>Our team typically responds within 24 hours</Text>
+            <Text style={styles.heroSub}>Call during business hours or compose an email from the app</Text>
           </LinearGradient>
 
           {/* Quick Contact */}
@@ -92,9 +86,9 @@ export default function SupportScreen() {
             </View>
           </View>
 
-          {/* Contact Form */}
+          {/* Email Composer */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Send us a message</Text>
+            <Text style={styles.sectionTitle}>Compose an email</Text>
             <View style={[styles.formCard, Shadow.sm]}>
               <Input
                 label="Your Name"
@@ -122,7 +116,7 @@ export default function SupportScreen() {
                 style={{ minHeight: 120, textAlignVertical: 'top' }}
               />
               <Button
-                title="Send Message"
+                title="Open Email App"
                 onPress={handleSend}
                 loading={sending}
                 fullWidth
@@ -135,11 +129,10 @@ export default function SupportScreen() {
           <View style={styles.section}>
             <View style={[styles.hoursCard, Shadow.sm]}>
               <Ionicons name="time-outline" size={22} color={Colors.primary} />
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.hoursTitle}>Business Hours</Text>
-                <Text style={styles.hours}>Monday – Friday: 9:00 AM – 6:00 PM</Text>
-                <Text style={styles.hours}>Saturday: 9:00 AM – 2:00 PM</Text>
-                <Text style={styles.hours}>Sunday: Closed</Text>
+                <Text style={styles.hours}>{SUPPORT.hours}</Text>
+                <Text style={styles.address}>{SUPPORT.address}</Text>
               </View>
             </View>
           </View>
@@ -179,4 +172,5 @@ const styles = StyleSheet.create({
   },
   hoursTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold, color: Colors.text.primary, marginBottom: 6 },
   hours: { fontSize: FontSize.sm, color: Colors.text.secondary, marginBottom: 2 },
+  address: { fontSize: FontSize.sm, color: Colors.text.secondary, marginTop: 8, lineHeight: 20 },
 });

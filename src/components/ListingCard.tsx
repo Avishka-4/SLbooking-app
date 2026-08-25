@@ -26,7 +26,7 @@ export function ListingCard({ listing, horizontal, onPress }: ListingCardProps) 
   const { user } = useAuth();
   const { isLiked, toggleLike } = useLikedPosts();
   const liked = isLiked(listing.id);
-  const imageUrl = listing.images?.[0]?.url;
+  const imageUrl = listing.images?.[0];
 
   const categoryColor = Colors.categories[listing.category] || Colors.primary;
   const categoryBg = Colors.categoryBg[listing.category] || Colors.primaryLighter;
@@ -45,7 +45,7 @@ export function ListingCard({ listing, horizontal, onPress }: ListingCardProps) 
     router.push(`/listing/${listing.id}`);
   };
 
-  const priceLabel = `LKR ${Number(listing.price).toLocaleString()}`;
+  const priceLabel = listing.price == null ? 'Contact for price' : `LKR ${Number(listing.price).toLocaleString()}`;
   const priceUnit = listing.price_unit === 'per month' ? '/mo'
     : listing.price_unit === 'per day' ? '/day' : '';
 
@@ -125,7 +125,7 @@ export function ListingCard({ listing, horizontal, onPress }: ListingCardProps) 
         </TouchableOpacity>
         <View style={styles.priceOverlay}>
           <Text style={styles.priceOverlayText}>
-            LKR {Number(listing.price).toLocaleString()}
+            {listing.price == null ? 'Contact for price' : `LKR ${Number(listing.price).toLocaleString()}`}
             {priceUnit && <Text style={{ fontSize: 10 }}>{priceUnit}</Text>}
           </Text>
         </View>

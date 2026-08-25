@@ -5,7 +5,7 @@ import {
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { StoryCard } from '../../src/components/StoryCard';
 import { EmptyState } from '../../src/components/EmptyState';
@@ -24,14 +24,19 @@ export default function StoriesScreen() {
   const load = useCallback(async () => {
     try {
       const data = await api.stories.getAll({ category: category || undefined, limit: 30 });
-      setStories(data);
+      if (user && data.length) {
+        const votes = await api.stories.getMyVotes(data.map((story) => story.id));
+        setStories(data.map((story) => ({ ...story, user_vote: votes[story.id] || null })));
+      } else {
+        setStories(data);
+      }
     } catch {
       // silent
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [category]);
+  }, [category, user]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
 

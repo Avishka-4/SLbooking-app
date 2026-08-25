@@ -8,11 +8,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
+import type { LocalAsset } from '../../src/lib/types';
 
 export default function EditProfileScreen() {
   const { user, updateUser } = useAuth();
@@ -20,10 +21,10 @@ export default function EditProfileScreen() {
   const [phone, setPhone] = useState(user?.phone || '');
   const [location, setLocation] = useState(user?.location || '');
   const [bio, setBio] = useState(user?.bio || '');
-  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [avatarAsset, setAvatarAsset] = useState<LocalAsset | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const avatarUrl = avatarUri || user?.avatar
+  const avatarUrl = avatarAsset?.uri || user?.avatar
     || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || '')}&background=10b981&color=fff&size=200`;
 
   const pickAvatar = async () => {
@@ -34,20 +35,26 @@ export default function EditProfileScreen() {
       quality: 0.8,
     });
     if (!res.canceled && res.assets[0]) {
-      setAvatarUri(res.assets[0].uri);
+      const asset = res.assets[0];
+      const type = asset.mimeType || 'image/jpeg';
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type) || (asset.fileSize && asset.fileSize > 2 * 1024 * 1024)) {
+        Toast.show({ type: 'error', text1: 'Choose JPG, PNG, WebP or GIF up to 2 MB.' });
+        return;
+      }
+      setAvatarAsset({ uri: asset.uri, name: asset.fileName || 'avatar.jpg', type, size: asset.fileSize });
     }
   };
 
   const handleSave = async () => {
+    if (!name.trim() || !phone.trim()) {
+      Toast.show({ type: 'error', text1: 'Name and phone are required for a complete profile.' });
+      return;
+    }
     setLoading(true);
     try {
       let avatarPublicUrl = user?.avatar;
-      if (avatarUri) {
-        const filename = avatarUri.split('/').pop() || 'avatar.jpg';
-        const { upload_url, public_url } = await api.upload.presign(filename, 'image/jpeg', 'avatar');
-        const blob = await fetch(avatarUri).then((r) => r.blob());
-        await api.upload.uploadToS3(upload_url, blob, 'image/jpeg');
-        avatarPublicUrl = public_url;
+      if (avatarAsset) {
+        avatarPublicUrl = await api.upload.avatar(avatarAsset);
       }
       const updated = await api.users.updateMe({
         name: name.trim(),

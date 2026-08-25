@@ -16,17 +16,6 @@ export const PROPERTY_TYPES = [
   'Annex', 'Land & Building', 'Commercial Space',
 ];
 
-export const VEHICLE_TYPES = [
-  'Car', 'Van', 'SUV', 'Truck', 'Motorcycle',
-  'Three-Wheeler', 'Bus', 'Lorry',
-];
-
-export const FUEL_TYPES = ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'];
-
-export const TRANSMISSION_TYPES = ['Automatic', 'Manual', 'CVT'];
-
-export const VEHICLE_CONDITIONS = ['Excellent', 'Good', 'Fair', 'Poor'];
-
 export const LAND_TYPES = [
   'Agricultural', 'Commercial', 'Industrial',
   'Residential', 'Mixed Use', 'Bare Land',
@@ -53,43 +42,27 @@ export const LIFESTYLE_SERVICES = [
   'Tailoring', 'Wedding Services', 'Other',
 ];
 
-export const TUTORING_SUBJECTS = [
-  'Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology',
-  'English', 'Sinhala', 'Tamil', 'History', 'Geography',
-  'ICT', 'Economics', 'Accounting', 'Business Studies',
-  'Art', 'Music', 'Programming', 'Other',
-];
-
-export const TUTORING_LEVELS = [
-  'Grade 1-5', 'Grade 6-9', 'O/L', 'A/L',
-  'Undergraduate', 'Professional', 'All Levels',
-];
-
 export const CATEGORY_LABELS: Record<string, string> = {
   rental: 'Rentals',
+  lifestyle: 'Lifestyle',
   business: 'Businesses',
   land: 'Lands',
-  vehicle: 'Vehicles',
-  lifestyle: 'Lifestyle',
-  tutoring: 'Tutoring',
 };
 
 export const CATEGORY_ICONS: Record<string, string> = {
   rental: 'home',
+  lifestyle: 'sparkles',
   business: 'briefcase',
   land: 'map',
-  vehicle: 'car',
-  lifestyle: 'heart',
-  tutoring: 'school',
 };
 
 export const STORY_CATEGORIES = [
-  'General', 'Rental Tips', 'Business', 'Vehicle', 'Land',
-  'Lifestyle', 'Tutoring', 'Community', 'Success Story',
+  'Travel', 'Rentals', 'Lifestyle', 'Weddings', 'Guide', 'Food', 'Adventure',
 ];
 
-export const PAYMENT_METHODS = [
-  'Bank Transfer', 'Online Banking', 'Cash Deposit', 'Other',
-];
+export const PRICE_UNITS = ['per month', 'per day', 'per night', 'fixed'];
 
-export const PRICE_UNITS = ['per month', 'per day', 'fixed'];
+export const AD_PRICES = {
+  image: { 7: 500, 14: 1000 },
+  video: { 7: 1000, 14: 1500 },
+} as const;

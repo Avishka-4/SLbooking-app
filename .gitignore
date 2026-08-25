@@ -1,5 +1,16 @@
 node_modules
 
+# Expo and Android generated output
+.expo/
+.expo-export-check/
+dist/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+.idea/
+.vscode/
+
 .claude
 
 .env

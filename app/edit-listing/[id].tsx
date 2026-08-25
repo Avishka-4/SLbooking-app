@@ -5,7 +5,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
@@ -31,9 +31,9 @@ export default function EditListingScreen() {
       .then((data) => {
         setListing(data);
         setTitle(data.title);
-        setDescription(data.description);
-        setPrice(String(data.price));
-        setPriceUnit(data.price_unit);
+        setDescription(data.description || '');
+        setPrice(data.price == null ? '' : String(data.price));
+        setPriceUnit(data.price_unit || PRICE_UNITS[0]);
         setDistrict(data.district);
         setAddress(data.address || '');
       })

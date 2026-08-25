@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
@@ -25,9 +25,8 @@ export default function HostedByMeScreen() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const res = await api.listings.getAll({ limit: 50 });
-      const mine = res.data.filter((l) => l.user_id === user.id);
-      setListings(mine);
+      const res = await api.listings.getMine(user.id);
+      setListings(res.data);
     } catch {
       // silent
     } finally {
@@ -59,7 +58,7 @@ export default function HostedByMeScreen() {
   if (loading) return <LoadingSpinner fullScreen />;
 
   const renderItem = ({ item }: { item: Listing }) => {
-    const imageUrl = item.images?.[0]?.url;
+    const imageUrl = item.images?.[0];
     const statusVariant = item.status === 'active' ? 'success' as const : item.status === 'expired' ? 'neutral' as const : 'warning' as const;
 
     return (
@@ -88,6 +87,12 @@ export default function HostedByMeScreen() {
           </View>
         </View>
         <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.renewBtn]}
+            onPress={() => router.push({ pathname: '/checkout/listing', params: { listingId: item.id, category: item.category, title: item.title } } as any)}
+          >
+            <Ionicons name="refresh-outline" size={18} color={Colors.warning} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => router.push(`/edit-listing/${item.id}`)}
@@ -169,4 +174,5 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   deleteBtn: { backgroundColor: Colors.destructiveLight },
+  renewBtn: { backgroundColor: Colors.warningLight },
 });

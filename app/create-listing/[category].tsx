@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Alert,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,18 +9,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
-import { api } from '../../src/lib/api';
+import { api } from '../../src/lib/mobileApi';
+import { Storage } from '../../src/lib/storage';
+import { isSupportedCategory } from '../../src/lib/config';
 import { useAuth } from '../../src/context/AuthContext';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import {
-  SL_DISTRICTS, PRICE_UNITS, PROPERTY_TYPES, VEHICLE_TYPES,
-  FUEL_TYPES, TRANSMISSION_TYPES, VEHICLE_CONDITIONS, LAND_TYPES,
-  DEED_TYPES, LIFESTYLE_SERVICES, TUTORING_SUBJECTS, TUTORING_LEVELS,
-  CATEGORY_LABELS,
+  SL_DISTRICTS, PROVINCES, PRICE_UNITS, PROPERTY_TYPES, LAND_TYPES,
+  DEED_TYPES, LIFESTYLE_SERVICES, BUSINESS_TYPES, INDUSTRIES, CATEGORY_LABELS,
 } from '../../src/lib/constants';
-import type { ListingCategory } from '../../src/lib/types';
+import type { ListingCategory, ListingPayload } from '../../src/lib/types';
 
 const Picker = ({
   label, options, value, onChange,
@@ -58,10 +58,10 @@ const pickerStyles = StyleSheet.create({
 export default function CreateListingScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
   const { user } = useAuth();
-  const cat = (category || 'rental') as ListingCategory;
+  const categorySupported = isSupportedCategory(category);
+  const cat: ListingCategory = categorySupported ? category : 'rental';
 
-  const [images, setImages] = useState<string[]>([]);
-  const [uploadedUrls, setUploadedUrls] = useState<string[]>([]);
+  const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -80,24 +80,19 @@ export default function CreateListingScreen() {
   const [furnished, setFurnished] = useState(false);
   const [parking, setParking] = useState(false);
 
-  const [vehicleType, setVehicleType] = useState('');
-  const [make, setMake] = useState('');
-  const [model, setModel] = useState('');
-  const [year, setYear] = useState('');
-  const [mileage, setMileage] = useState('');
-  const [fuelType, setFuelType] = useState('');
-  const [transmission, setTransmission] = useState('');
-  const [condition, setCondition] = useState('');
-
   const [landType, setLandType] = useState('');
   const [areaPerches, setAreaPerches] = useState('');
   const [roadAccess, setRoadAccess] = useState(false);
   const [deedType, setDeedType] = useState('');
 
   const [serviceType, setServiceType] = useState('');
-  const [subject, setSubject] = useState('');
-  const [level, setLevel] = useState('');
-  const [mode, setMode] = useState('');
+  const [availability, setAvailability] = useState('');
+
+  const [businessType, setBusinessType] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [employees, setEmployees] = useState('');
+  const [annualRevenue, setAnnualRevenue] = useState('');
+  const [establishedYear, setEstablishedYear] = useState('');
 
   if (!user) {
     return (
@@ -111,6 +106,19 @@ export default function CreateListingScreen() {
     );
   }
 
+  if (!categorySupported) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.authPrompt}>
+          <Ionicons name="alert-circle-outline" size={48} color={Colors.warning} />
+          <Text style={styles.authTitle}>This category is not available in the mobile app.</Text>
+          <Text style={styles.hint}>Choose Rentals, Lifestyle, Businesses or Lands.</Text>
+          <Button title="Browse Categories" onPress={() => router.replace('/(tabs)/explore')} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const pickImages = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -119,8 +127,14 @@ export default function CreateListingScreen() {
       selectionLimit: 8,
     });
     if (result.canceled) return;
-    const uris = result.assets.map((a) => a.uri);
-    setImages((prev) => [...prev, ...uris].slice(0, 8));
+    const valid = result.assets.filter((asset) => {
+      const type = asset.mimeType || 'image/jpeg';
+      return ['image/jpeg', 'image/png', 'image/webp'].includes(type) && (!asset.fileSize || asset.fileSize <= 8 * 1024 * 1024);
+    });
+    if (valid.length !== result.assets.length) {
+      Toast.show({ type: 'info', text1: 'Some photos were skipped', text2: 'Use JPG, PNG or WebP images up to 8 MB.' });
+    }
+    setImages((prev) => [...prev, ...valid].slice(0, 8));
   };
 
   const removeImage = (idx: number) => {
@@ -129,16 +143,13 @@ export default function CreateListingScreen() {
 
   const uploadImages = async (): Promise<string[]> => {
     const urls: string[] = [];
-    for (const uri of images) {
-      try {
-        const filename = uri.split('/').pop() || 'image.jpg';
-        const { upload_url, public_url } = await api.upload.presign(filename, 'image/jpeg', 'listing');
-        const blob = await fetch(uri).then((r) => r.blob());
-        await api.upload.uploadToS3(upload_url, blob, 'image/jpeg');
-        urls.push(public_url);
-      } catch {
-        // skip failed uploads
-      }
+    for (const asset of images) {
+      const filename = asset.fileName || asset.uri.split('/').pop() || 'listing.jpg';
+      const contentType = asset.mimeType || 'image/jpeg';
+      const { upload_url, public_url } = await api.upload.presign(filename, contentType, 'listing');
+      const blob = await fetch(asset.uri).then((response) => response.blob());
+      await api.upload.uploadToS3(upload_url, blob, contentType);
+      urls.push(public_url);
     }
     return urls;
   };
@@ -147,18 +158,17 @@ export default function CreateListingScreen() {
     if (!title.trim()) { Toast.show({ type: 'error', text1: 'Title is required' }); return; }
     if (!price) { Toast.show({ type: 'error', text1: 'Price is required' }); return; }
     if (!district) { Toast.show({ type: 'error', text1: 'District is required' }); return; }
+    if (!province) { Toast.show({ type: 'error', text1: 'Province is required' }); return; }
     if (!description.trim()) { Toast.show({ type: 'error', text1: 'Description is required' }); return; }
+    if (images.length === 0) { Toast.show({ type: 'error', text1: 'Add at least one listing photo' }); return; }
 
     setLoading(true);
     try {
-      let imageUrls = uploadedUrls;
-      if (images.length > 0) {
-        setUploadingImages(true);
-        imageUrls = await uploadImages();
-        setUploadingImages(false);
-      }
+      setUploadingImages(true);
+      const imageUrls = await uploadImages();
+      setUploadingImages(false);
 
-      const payload: Record<string, unknown> = {
+      const payload: ListingPayload = {
         category: cat,
         title: title.trim(),
         description: description.trim(),
@@ -167,7 +177,7 @@ export default function CreateListingScreen() {
         district,
         province,
         address: address.trim(),
-        images: imageUrls.map((url, i) => ({ url, sort_order: i })),
+        images: imageUrls,
       };
 
       if (cat === 'rental') {
@@ -177,15 +187,6 @@ export default function CreateListingScreen() {
         payload.area_sqft = parseFloat(areaSqft) || 0;
         payload.furnished = furnished;
         payload.parking = parking;
-      } else if (cat === 'vehicle') {
-        payload.vehicle_type = vehicleType;
-        payload.make = make;
-        payload.model = model;
-        payload.year = parseInt(year) || 0;
-        payload.mileage_km = parseInt(mileage) || 0;
-        payload.fuel_type = fuelType;
-        payload.transmission = transmission;
-        payload.condition = condition;
       } else if (cat === 'land') {
         payload.land_type = landType;
         payload.area_perches = parseFloat(areaPerches) || 0;
@@ -193,17 +194,24 @@ export default function CreateListingScreen() {
         payload.deed_type = deedType;
       } else if (cat === 'lifestyle') {
         payload.service_type = serviceType;
-      } else if (cat === 'tutoring') {
-        payload.subject = subject;
-        payload.level = level;
-        payload.mode = mode;
+        payload.availability = availability.trim();
+      } else if (cat === 'business') {
+        payload.business_type = businessType;
+        payload.industry = industry;
+        payload.employees = parseInt(employees, 10) || 0;
+        payload.annual_revenue = parseFloat(annualRevenue) || 0;
+        payload.established_year = parseInt(establishedYear, 10) || 0;
       }
 
       const listing = await api.listings.create(payload);
-      Toast.show({ type: 'success', text1: 'Listing created!', text2: 'It will be reviewed shortly.' });
-      router.replace(`/listing/${listing.id}`);
+      await Storage.saveCheckoutDraft({
+        kind: 'listing', listingId: listing.id, category: cat,
+        listingTitle: listing.title, createdAt: new Date().toISOString(),
+      });
+      Toast.show({ type: 'success', text1: 'Listing saved', text2: 'Choose a package and submit your bank receipt.' });
+      router.replace({ pathname: '/checkout/listing', params: { listingId: listing.id, category: cat, title: listing.title } } as any);
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: err?.response?.data?.message || 'Could not create listing' });
+      Toast.show({ type: 'error', text1: 'Could not create listing', text2: err?.message });
     } finally {
       setLoading(false);
       setUploadingImages(false);
@@ -238,9 +246,9 @@ export default function CreateListingScreen() {
             <SectionTitle label="Photos" />
             <Text style={styles.hint}>Add up to 8 photos. First photo will be cover.</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imagesRow}>
-              {images.map((uri, idx) => (
+              {images.map((asset, idx) => (
                 <View key={idx} style={styles.imageWrap}>
-                  <Image source={{ uri }} style={styles.imagePreview} contentFit="cover" />
+                  <Image source={{ uri: asset.uri }} style={styles.imagePreview} contentFit="cover" />
                   {idx === 0 && (
                     <View style={styles.coverBadge}><Text style={styles.coverText}>Cover</Text></View>
                   )}
@@ -297,6 +305,7 @@ export default function CreateListingScreen() {
           <View style={styles.section}>
             <SectionTitle label="Location" />
             <Picker label="District *" options={SL_DISTRICTS} value={district} onChange={setDistrict} />
+            <Picker label="Province *" options={PROVINCES} value={province} onChange={setProvince} />
             <Input
               label="Address"
               value={address}
@@ -324,29 +333,14 @@ export default function CreateListingScreen() {
             </View>
           )}
 
-          {cat === 'vehicle' && (
-            <View style={styles.section}>
-              <SectionTitle label="Vehicle Details" />
-              <Picker label="Vehicle Type" options={VEHICLE_TYPES} value={vehicleType} onChange={setVehicleType} />
-              <View style={styles.row2}>
-                <View style={{ flex: 1 }}><Input label="Make" value={make} onChangeText={setMake} placeholder="Toyota" /></View>
-                <View style={{ flex: 1 }}><Input label="Model" value={model} onChangeText={setModel} placeholder="Corolla" /></View>
-              </View>
-              <View style={styles.row2}>
-                <View style={{ flex: 1 }}><Input label="Year" value={year} onChangeText={setYear} keyboardType="numeric" placeholder="2020" /></View>
-                <View style={{ flex: 1 }}><Input label="Mileage (km)" value={mileage} onChangeText={setMileage} keyboardType="numeric" placeholder="50000" /></View>
-              </View>
-              <Picker label="Fuel Type" options={FUEL_TYPES} value={fuelType} onChange={setFuelType} />
-              <Picker label="Transmission" options={TRANSMISSION_TYPES} value={transmission} onChange={setTransmission} />
-              <Picker label="Condition" options={VEHICLE_CONDITIONS} value={condition} onChange={setCondition} />
-            </View>
-          )}
-
           {cat === 'land' && (
             <View style={styles.section}>
               <SectionTitle label="Land Details" />
               <Picker label="Land Type" options={LAND_TYPES} value={landType} onChange={setLandType} />
               <Input label="Area (perches)" value={areaPerches} onChangeText={setAreaPerches} keyboardType="numeric" placeholder="0" />
+              {Number(areaPerches) > 0 && (
+                <Text style={styles.hint}>{(Number(areaPerches) / 160).toFixed(3).replace(/\.?0+$/, '')} acres · 1 acre = 160 perches</Text>
+              )}
               <Picker label="Deed Type" options={DEED_TYPES} value={deedType} onChange={setDeedType} />
               <Toggle label="Road Access" value={roadAccess} onChange={setRoadAccess} />
             </View>
@@ -356,21 +350,26 @@ export default function CreateListingScreen() {
             <View style={styles.section}>
               <SectionTitle label="Service Details" />
               <Picker label="Service Type" options={LIFESTYLE_SERVICES} value={serviceType} onChange={setServiceType} />
+              <Input label="Availability" value={availability} onChangeText={setAvailability} placeholder="e.g., Weekdays, 9 AM–5 PM" />
             </View>
           )}
 
-          {cat === 'tutoring' && (
+          {cat === 'business' && (
             <View style={styles.section}>
-              <SectionTitle label="Tutoring Details" />
-              <Picker label="Subject" options={TUTORING_SUBJECTS} value={subject} onChange={setSubject} />
-              <Picker label="Level" options={TUTORING_LEVELS} value={level} onChange={setLevel} />
-              <Picker label="Mode" options={['online', 'in-person', 'both']} value={mode} onChange={setMode} />
+              <SectionTitle label="Business Details" />
+              <Picker label="Business Type" options={BUSINESS_TYPES} value={businessType} onChange={setBusinessType} />
+              <Picker label="Industry" options={INDUSTRIES} value={industry} onChange={setIndustry} />
+              <View style={styles.row2}>
+                <View style={{ flex: 1 }}><Input label="Employees" value={employees} onChangeText={setEmployees} keyboardType="numeric" placeholder="0" /></View>
+                <View style={{ flex: 1 }}><Input label="Established" value={establishedYear} onChangeText={setEstablishedYear} keyboardType="numeric" placeholder="2020" /></View>
+              </View>
+              <Input label="Annual Revenue (LKR)" value={annualRevenue} onChangeText={setAnnualRevenue} keyboardType="numeric" placeholder="0" />
             </View>
           )}
 
           <View style={styles.submitSection}>
             <Button
-              title={uploadingImages ? 'Uploading images...' : 'Publish Listing'}
+              title={uploadingImages ? 'Uploading images...' : 'Continue to Package'}
               onPress={handleSubmit}
               loading={loading}
               fullWidth
@@ -378,7 +377,7 @@ export default function CreateListingScreen() {
               icon={<Ionicons name="checkmark-circle-outline" size={20} color="#fff" />}
             />
             <Text style={styles.submitNote}>
-              Your listing will be reviewed and activated within 24 hours.
+              Listing activation and expiry are applied only after the website team approves your bank transfer.
             </Text>
           </View>
 
