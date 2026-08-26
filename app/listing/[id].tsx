@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Share, Linking, Alert, TextInput, Dimensions,
+  Share, Linking, Alert, TextInput, Dimensions, FlatList,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,6 @@ import * as Haptics from 'expo-haptics';
 import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { useLikedPosts } from '../../src/context/LikedPostsContext';
-import { ImageCarousel } from '../../src/components/ImageCarousel';
 import { StarRating } from '../../src/components/StarRating';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
@@ -25,6 +24,48 @@ import { googleMapsSearchUrl } from '../../src/lib/config';
 import { formatDistanceToNow, format } from 'date-fns';
 
 const { width } = Dimensions.get('window');
+
+function PostImageCarousel({ images }: { images: string[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const imageHeight = Math.min(width, 520);
+
+  if (!images.length) {
+    return (
+      <View style={[styles.imagePlaceholder, { height: imageHeight }]}>
+        <Ionicons name="image-outline" size={54} color={Colors.primaryLight} />
+        <Text style={styles.imagePlaceholderText}>No images available</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.carousel, { height: imageHeight }]}>
+      <FlatList
+        data={images}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(_, index) => String(index)}
+        onMomentumScrollEnd={(event) => {
+          setActiveIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+        }}
+        renderItem={({ item }) => (
+          <Image
+            source={{ uri: item }}
+            style={{ width, height: imageHeight }}
+            contentFit="cover"
+            transition={180}
+          />
+        )}
+      />
+      {images.length > 1 && (
+        <View style={styles.imageCounter}>
+          <Text style={styles.imageCounterText}>{activeIndex + 1}/{images.length}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -61,8 +102,16 @@ export default function ListingDetailScreen() {
 
   const liked = isLiked(listing.id);
   const images = listing.images || [];
-  const priceUnit = listing.price_unit === 'per month' ? '/month'
-    : listing.price_unit === 'per day' ? '/day' : '';
+  const rawPriceUnit = listing.price_unit?.trim() || '';
+  const priceUnit = rawPriceUnit ? `/${rawPriceUnit.replace(/^per\s+/i, '')}` : '';
+  const contactPhone = listing.host_phone || listing.contact_phone;
+  const canMessage = Boolean(listing.user_id)
+    && !listing.created_by_admin
+    && user?.id !== listing.user_id;
+  const price = listing.price == null
+    ? 'Contact for price'
+    : `LKR ${Number(listing.price).toLocaleString()}`;
+  const postedAt = formatDistanceToNow(new Date(listing.created_at), { addSuffix: true });
 
   const handleLike = async () => {
     if (!user) { router.push('/(auth)/login'); return; }
@@ -71,10 +120,8 @@ export default function ListingDetailScreen() {
   };
 
   const handleContact = async () => {
-    const phoneOnly = listing.created_by_admin && !listing.user_id;
-    if (phoneOnly) {
-      const phone = listing.host_phone || listing.contact_phone;
-      if (phone) await Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`);
+    if (listing.created_by_admin) {
+      if (contactPhone) await Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`);
       return;
     }
     if (!user) { router.push('/(auth)/login'); return; }
@@ -89,7 +136,7 @@ export default function ListingDetailScreen() {
 
   const handleShare = async () => {
     await Share.share({
-      message: `Check out this listing on SLbooking: ${listing.title}\nLKR ${Number(listing.price).toLocaleString()} ${priceUnit}`,
+      message: `Check out this listing on SLbooking: ${listing.title}\n${price}${priceUnit}`,
       title: listing.title,
     });
   };
@@ -163,32 +210,82 @@ export default function ListingDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView showsVerticalScrollIndicator={false} stickyHeaderIndices={[0]}>
-        {/* Floating top bar */}
-        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity style={styles.topBarBtn} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text.primary} />
-          </TouchableOpacity>
-          <View style={styles.topBarRight}>
-            <TouchableOpacity style={styles.topBarBtn} onPress={handleShare}>
-              <Ionicons name="share-outline" size={22} color={Colors.text.primary} />
+        <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
+          <View style={styles.topBarSide}>
+            <TouchableOpacity style={styles.navIconButton} onPress={() => router.back()} accessibilityLabel="Go back">
+              <Ionicons name="chevron-back" size={27} color={Colors.text.primary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.topBarBtn} onPress={handleLike}>
-              <Ionicons
-                name={liked ? 'heart' : 'heart-outline'}
-                size={22}
-                color={liked ? Colors.destructive : Colors.text.primary}
-              />
-            </TouchableOpacity>
+          </View>
+          <View style={styles.navTitleWrap}>
+            <Text style={styles.navEyebrow}>SLBOOKING</Text>
+            <Text style={styles.navTitle}>Listing</Text>
+          </View>
+          <View style={[styles.topBarSide, styles.topBarRight]}>
             {user?.id === listing.user_id && (
-              <TouchableOpacity style={styles.topBarBtn} onPress={() => router.push(`/edit-listing/${listing.id}`)}>
-                <Ionicons name="create-outline" size={22} color={Colors.primary} />
+              <TouchableOpacity style={styles.navIconButton} onPress={() => router.push(`/edit-listing/${listing.id}`)} accessibilityLabel="Edit listing">
+                <Ionicons name="create-outline" size={24} color={Colors.primary} />
               </TouchableOpacity>
             )}
           </View>
         </View>
 
-        {/* Image Carousel */}
-        <ImageCarousel images={images} height={300} />
+        <View style={styles.postCard}>
+          <TouchableOpacity
+            style={styles.postAuthor}
+            disabled={!listing.user_id}
+            activeOpacity={listing.user_id ? 0.72 : 1}
+            onPress={() => listing.user_id && router.push(`/user/${listing.user_id}` as any)}
+          >
+            <View style={styles.authorAvatarRing}>
+              <Image
+                source={{ uri: listing.host_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(listing.host_name || 'SLbooking Host')}&background=1F7A5A&color=fff` }}
+                style={styles.authorAvatar}
+                contentFit="cover"
+              />
+            </View>
+            <View style={styles.authorCopy}>
+              <View style={styles.authorNameRow}>
+                <Text style={styles.authorName} numberOfLines={1}>{listing.host_name || 'SLbooking Host'}</Text>
+              </View>
+              <Text style={styles.authorMeta} numberOfLines={1}>
+                {CATEGORY_LABELS[listing.category] || listing.category} · {listing.district} · {postedAt}
+              </Text>
+            </View>
+            {listing.is_featured && (
+              <View style={styles.featuredPill}>
+                <Ionicons name="star" size={11} color={Colors.accent} />
+                <Text style={styles.featuredText}>Featured</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <PostImageCarousel images={images} />
+
+          <View style={styles.postActions}>
+            <View style={styles.postActionsLeft}>
+              <TouchableOpacity style={styles.postActionButton} onPress={handleLike} accessibilityLabel={liked ? 'Remove from favourites' : 'Add to favourites'}>
+                <Ionicons name={liked ? 'heart' : 'heart-outline'} size={28} color={liked ? Colors.destructive : Colors.text.primary} />
+              </TouchableOpacity>
+              {canMessage && (
+                <TouchableOpacity style={styles.postActionButton} onPress={handleContact} accessibilityLabel="Message owner">
+                  <Ionicons name="chatbubble-outline" size={26} color={Colors.text.primary} />
+                </TouchableOpacity>
+              )}
+              {!!contactPhone && (
+                <TouchableOpacity style={styles.postActionButton} onPress={() => Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`)} accessibilityLabel="Call owner">
+                  <Ionicons name="call-outline" size={25} color={Colors.text.primary} />
+                </TouchableOpacity>
+              )}
+              {!!listing.host_email && (
+                <TouchableOpacity style={styles.postActionButton} onPress={() => Linking.openURL(`mailto:${listing.host_email}`)} accessibilityLabel="Email owner">
+                  <Ionicons name="mail-outline" size={26} color={Colors.text.primary} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <TouchableOpacity style={styles.postActionButton} onPress={handleShare} accessibilityLabel="Share listing">
+              <Ionicons name="paper-plane-outline" size={27} color={Colors.text.primary} />
+            </TouchableOpacity>
+          </View>
 
         {/* Content */}
         <View style={styles.content}>
@@ -214,12 +311,12 @@ export default function ListingDetailScreen() {
           {/* Price */}
           <View style={styles.priceRow}>
             <LinearGradient colors={[Colors.primary, Colors.primaryDark]} style={styles.priceBadge}>
-              <Text style={styles.price}>LKR {Number(listing.price).toLocaleString()}</Text>
-              {priceUnit && <Text style={styles.priceUnit}>{priceUnit}</Text>}
+              <Text style={styles.price}>{price}</Text>
+              {listing.price != null && priceUnit && <Text style={styles.priceUnit}>{priceUnit}</Text>}
             </LinearGradient>
             <View style={styles.viewsRow}>
               <Ionicons name="eye-outline" size={14} color={Colors.text.tertiary} />
-              <Text style={styles.views}>{listing.view_count} views</Text>
+              <Text style={styles.views}>{listing.view_count.toLocaleString()} views</Text>
             </View>
           </View>
 
@@ -252,7 +349,7 @@ export default function ListingDetailScreen() {
               style={styles.description}
               numberOfLines={descExpanded ? undefined : 4}
             >
-              {listing.description}
+              {listing.description || 'No description provided.'}
             </Text>
             {(listing.description?.length || 0) > 200 && (
               <TouchableOpacity onPress={() => setDescExpanded((e) => !e)}>
@@ -269,7 +366,7 @@ export default function ListingDetailScreen() {
                 {renderSpec('business-outline', 'Type', listing.rental.property_type)}
                 {renderSpec('bed-outline', 'Bedrooms', listing.rental.bedrooms)}
                 {renderSpec('water-outline', 'Bathrooms', listing.rental.bathrooms)}
-                {renderSpec('resize-outline', 'Area', `${listing.rental.area_sqft} sqft`)}
+                {renderSpec('resize-outline', 'Area', listing.rental.area_sqft == null ? null : `${listing.rental.area_sqft} sq ft`)}
                 {renderSpec('checkmark-circle-outline', 'Furnished', listing.rental.furnished)}
                 {renderSpec('car-outline', 'Parking', listing.rental.parking)}
               </View>
@@ -301,6 +398,7 @@ export default function ListingDetailScreen() {
                 {renderSpec('business-outline', 'Type', listing.business.business_type)}
                 {renderSpec('library-outline', 'Industry', listing.business.industry)}
                 {renderSpec('people-outline', 'Employees', listing.business.employees)}
+                {renderSpec('cash-outline', 'Annual revenue', listing.business.annual_revenue == null ? null : `LKR ${Number(listing.business.annual_revenue).toLocaleString()}`)}
                 {renderSpec('calendar-outline', 'Established', listing.business.established_year)}
               </View>
             </View>
@@ -317,7 +415,7 @@ export default function ListingDetailScreen() {
           )}
 
           {/* Host Card */}
-          {(listing.host_name || listing.host_phone) && (
+          {(listing.host_name || contactPhone || listing.host_email || listing.host_avatar) && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Host details</Text>
               <TouchableOpacity style={styles.ownerRow} disabled={!listing.user_id} onPress={() => listing.user_id && router.push(`/user/${listing.user_id}` as any)} activeOpacity={listing.user_id ? 0.75 : 1}>
@@ -328,14 +426,15 @@ export default function ListingDetailScreen() {
                 />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.ownerName}>{listing.host_name || 'SLbooking Host'}</Text>
-                  {!!listing.host_phone && <Text style={styles.ownerJoined}>{listing.host_phone}</Text>}
+                  {!!contactPhone && <Text style={styles.ownerJoined}>{contactPhone}</Text>}
+                  {!!listing.host_email && <Text style={styles.ownerEmail}>{listing.host_email}</Text>}
                 </View>
                 {!!listing.user_id && <Ionicons name="chevron-forward" size={18} color={Colors.text.tertiary} />}
               </TouchableOpacity>
               <View style={styles.contactRow}>
-                {!!(listing.host_phone || listing.contact_phone) && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`tel:${(listing.host_phone || listing.contact_phone || '').replace(/\s+/g, '')}`)}><Ionicons name="call-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Call</Text></TouchableOpacity>}
+                {!!contactPhone && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`)}><Ionicons name="call-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Call</Text></TouchableOpacity>}
                 {!!listing.host_email && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`mailto:${listing.host_email}`)}><Ionicons name="mail-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Email</Text></TouchableOpacity>}
-                {!!listing.user_id && !listing.created_by_admin && <TouchableOpacity style={styles.contactPill} onPress={handleContact}><Ionicons name="chatbubble-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Message</Text></TouchableOpacity>}
+                {canMessage && <TouchableOpacity style={styles.contactPill} onPress={handleContact}><Ionicons name="chatbubble-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Message</Text></TouchableOpacity>}
               </View>
             </View>
           )}
@@ -417,6 +516,7 @@ export default function ListingDetailScreen() {
 
           <View style={{ height: 100 }} />
         </View>
+        </View>
       </ScrollView>
 
       {/* Sticky Bottom Actions */}
@@ -430,13 +530,19 @@ export default function ListingDetailScreen() {
                 color={liked ? Colors.destructive : Colors.text.secondary}
               />
             </TouchableOpacity>
-            <Button
-              title={listing.created_by_admin && !listing.user_id ? 'Call Owner' : 'Message Owner'}
-              onPress={handleContact}
-              icon={<Ionicons name={listing.created_by_admin && !listing.user_id ? 'call-outline' : 'chatbubble-outline'} size={18} color="#fff" />}
-              style={styles.contactBtn}
-              fullWidth
-            />
+            {(canMessage || contactPhone || listing.host_email) && (
+              <Button
+                title={canMessage ? 'Message Owner' : contactPhone ? 'Call Owner' : 'Email Owner'}
+                onPress={canMessage
+                  ? handleContact
+                  : contactPhone
+                    ? () => Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`)
+                    : () => Linking.openURL(`mailto:${listing.host_email}`)}
+                icon={<Ionicons name={canMessage ? 'chatbubble-outline' : contactPhone ? 'call-outline' : 'mail-outline'} size={18} color="#fff" />}
+                style={styles.contactBtn}
+                fullWidth
+              />
+            )}
           </>
         ) : (
           <View style={{ flexDirection: 'row', gap: 12, flex: 1 }}>
@@ -462,19 +568,62 @@ export default function ListingDetailScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
+  carousel: { position: 'relative', backgroundColor: Colors.primaryDarker },
+  imagePlaceholder: {
+    alignItems: 'center', justifyContent: 'center', gap: Spacing.sm,
+    backgroundColor: Colors.primaryDarker,
+  },
+  imagePlaceholderText: { fontSize: FontSize.sm, color: Colors.primaryLight, fontWeight: FontWeight.medium },
+  imageCounter: {
+    position: 'absolute', top: 12, right: 12,
+    minWidth: 44, alignItems: 'center',
+    paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: Radius.full, backgroundColor: 'rgba(18,36,31,0.72)',
+  },
+  imageCounterText: { color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
-    backgroundColor: 'rgba(248,250,252,0.9)',
-  },
-  topBarRight: { flexDirection: 'row', gap: 4 },
-  topBarBtn: {
-    width: 40, height: 40, borderRadius: 20,
+    paddingHorizontal: Spacing.md, paddingBottom: 8,
     backgroundColor: Colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-    ...Shadow.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.border,
+    zIndex: 10,
   },
-  content: { padding: Spacing.base, gap: Spacing.md },
+  topBarSide: { width: 56, minHeight: 42, justifyContent: 'center' },
+  topBarRight: { alignItems: 'flex-end' },
+  navIconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  navTitleWrap: { alignItems: 'center' },
+  navEyebrow: { color: Colors.primary, fontSize: 9, fontWeight: FontWeight.extrabold, letterSpacing: 1.8 },
+  navTitle: { color: Colors.text.primary, fontSize: FontSize.base, fontWeight: FontWeight.bold, marginTop: 1 },
+  postCard: { backgroundColor: Colors.surface },
+  postAuthor: {
+    minHeight: 68, paddingHorizontal: Spacing.base, paddingVertical: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 11,
+  },
+  authorAvatarRing: {
+    width: 46, height: 46, borderRadius: 23, padding: 2,
+    borderWidth: 2, borderColor: Colors.primary,
+  },
+  authorAvatar: { width: '100%', height: '100%', borderRadius: 20 },
+  authorCopy: { flex: 1, minWidth: 0 },
+  authorNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  authorName: { maxWidth: '88%', color: Colors.text.primary, fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  authorMeta: { color: Colors.text.secondary, fontSize: FontSize.xs, marginTop: 3 },
+  featuredPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderRadius: Radius.full, paddingHorizontal: 9, paddingVertical: 5,
+    backgroundColor: '#FBF5E8', borderWidth: 1, borderColor: '#E9D8AF',
+  },
+  featuredText: { color: '#765B24', fontSize: 10, fontWeight: FontWeight.bold },
+  postActions: {
+    minHeight: 56, paddingHorizontal: Spacing.sm,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  postActionsLeft: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  postActionButton: { width: 43, height: 46, alignItems: 'center', justifyContent: 'center' },
+  content: {
+    paddingHorizontal: Spacing.base, paddingBottom: Spacing.xl,
+    gap: Spacing.md, backgroundColor: Colors.surface,
+  },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   titleLeft: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, color: Colors.text.primary, lineHeight: 30 },
@@ -531,6 +680,7 @@ const styles = StyleSheet.create({
   ownerAvatar: { width: 52, height: 52, borderRadius: 26 },
   ownerName: { fontSize: FontSize.base, fontWeight: FontWeight.semibold, color: Colors.text.primary },
   ownerJoined: { fontSize: FontSize.xs, color: Colors.text.tertiary, marginTop: 2 },
+  ownerEmail: { fontSize: FontSize.xs, color: Colors.primary, marginTop: 2 },
   msgOwnerBtn: {
     width: 44, height: 44, borderRadius: 22,
     backgroundColor: Colors.primaryLighter,

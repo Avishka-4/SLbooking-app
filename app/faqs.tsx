@@ -14,7 +14,7 @@ const FAQS = [
   { q: 'How do I verify my email?', a: 'After registration, we send a 6-digit code to your email. Go to Settings > Verify Email to enter the code.' },
   { q: 'Is SLbooking available across all of Sri Lanka?', a: 'Yes! We cover all 25 districts of Sri Lanka. You can filter listings by district to find what you need locally.' },
   { q: 'Can I make a reservation in the app?', a: 'No. SLbooking currently provides listing discovery and owner contact. There is no booking, reservation or guest-checkout API.' },
-  { q: 'What categories are available?', a: 'The mobile app contains four categories only: Rentals, Lifestyle, Businesses and Lands.' },
+  { q: 'What categories are available?', a: 'SLbooking has two main sections: Services contains Rentals and Lifestyle, while Market contains Businesses and Lands.' },
 ];
 
 export default function FAQsScreen() {

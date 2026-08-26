@@ -3,8 +3,8 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '../../src/context/AuthContext';
@@ -65,11 +65,14 @@ export default function RegisterScreen() {
               <Text style={styles.skipText}>Guest</Text>
               <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
             </TouchableOpacity>
-            <LinearGradient colors={[Colors.primary, Colors.primaryDark]} style={styles.logoIcon}>
-              <Ionicons name="person-add" size={24} color="#fff" />
-            </LinearGradient>
+            <Image
+              source={require('../../assets/company-logo-splash.png')}
+              style={styles.logo}
+              contentFit="contain"
+            />
+            <Text style={styles.tagline}>Explore Sri Lanka. Discover more.</Text>
             <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Join Sri Lanka's marketplace</Text>
+            <Text style={styles.subtitle}>Join the SLbooking community</Text>
           </View>
 
           <View style={[styles.card, Shadow.md]}>
@@ -138,7 +141,7 @@ export default function RegisterScreen() {
               <View style={styles.dividerLine} />
             </View>
 
-            {/* Social Buttons */}
+            {/* Google Sign-up */}
             <View style={styles.socialRow}>
               <TouchableOpacity
                 style={styles.socialBtn}
@@ -147,15 +150,6 @@ export default function RegisterScreen() {
               >
                 <Ionicons name="logo-google" size={18} color="#EA4335" />
                 <Text style={styles.socialBtnText}>Google</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.socialBtn}
-                onPress={() => Toast.show({ type: 'info', text1: 'Facebook sign-up is being prepared', text2: 'It will be enabled after secure mobile deep-link support is released.' })}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="logo-facebook" size={18} color="#1877F2" />
-                <Text style={styles.socialBtnText}>Facebook</Text>
               </TouchableOpacity>
             </View>
 
@@ -194,10 +188,8 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: FontWeight.bold,
   },
-  logoIcon: {
-    width: 56, height: 56, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  logo: { width: 200, height: 110 },
+  tagline: { fontSize: FontSize.sm, color: Colors.text.secondary, marginTop: 4, fontWeight: FontWeight.medium },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold, color: Colors.text.primary },
   subtitle: { fontSize: FontSize.base, color: Colors.text.secondary },
   card: {

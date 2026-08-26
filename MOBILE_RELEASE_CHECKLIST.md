@@ -6,7 +6,7 @@ These items require changes to the website backend and are not bypassed by the m
 - Force public listing queries to active, unexpired records; permit `status=all` only for the authenticated owner.
 - Prevent listing owners from changing `status` or `is_featured`.
 - Add a supported bearer-token/rotating-refresh contract for production mobile authentication, or formally support and test the native cookie contract.
-- Add secure Google/Facebook and password-reset mobile callbacks with validated return URLs and state/PKCE.
+- Add secure Google and password-reset mobile callbacks with validated return URLs and state/PKCE.
 - Verify ad ownership in `PATCH /api/ads` and persist a reliable sponsored media type.
 - Enforce verified/completed transactions before review creation if that remains product policy.
 - Sanitize story HTML server-side.

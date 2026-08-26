@@ -12,9 +12,9 @@ const CATEGORY_CONFIG: Record<string, {
   label: string;
 }> = {
   rental: { icon: 'home', gradient: ['#1F7A5A', '#165B46'], label: 'Rentals' },
-  lifestyle: { icon: 'sparkles', gradient: ['#A5566E', '#7D4054'], label: 'Lifestyle' },
-  business: { icon: 'briefcase', gradient: ['#315F78', '#24485B'], label: 'Businesses' },
-  land: { icon: 'map', gradient: ['#A8752A', '#7E571E'], label: 'Lands' },
+  lifestyle: { icon: 'sparkles', gradient: ['#2E8B68', '#1F6B50'], label: 'Lifestyle' },
+  business: { icon: 'briefcase', gradient: ['#35745E', '#245743'], label: 'Businesses' },
+  land: { icon: 'map', gradient: ['#5B7F4A', '#42623A'], label: 'Lands' },
 };
 
 interface CategoryCardProps {

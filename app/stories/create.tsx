@@ -9,8 +9,10 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { api } from '../../src/lib/mobileApi';
+import { useAuth } from '../../src/context/AuthContext';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
+import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import { STORY_CATEGORIES } from '../../src/lib/constants';
 import type { LocalAsset, StoryMedia } from '../../src/lib/types';
@@ -18,6 +20,7 @@ import type { LocalAsset, StoryMedia } from '../../src/lib/types';
 type SelectedStoryAsset = LocalAsset & { mediaType: 'image' | 'video' };
 
 export default function CreateStoryScreen() {
+  const { user, loading: authLoading } = useAuth();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Travel');
@@ -44,6 +47,7 @@ export default function CreateStoryScreen() {
   };
 
   const handlePublish = async () => {
+    if (!user) { router.replace('/(auth)/login'); return; }
     if (!title.trim()) { Toast.show({ type: 'error', text1: 'Title is required' }); return; }
     if (!description.trim()) { Toast.show({ type: 'error', text1: 'Description is required' }); return; }
     setLoading(true);
@@ -61,6 +65,21 @@ export default function CreateStoryScreen() {
       setLoading(false);
     }
   };
+
+  if (authLoading) return <LoadingSpinner fullScreen />;
+  if (!user) {
+    return (
+      <SafeAreaView style={styles.authRequired}>
+        <Ionicons name="people-outline" size={42} color={Colors.primary} />
+        <Text style={styles.authTitle}>Sign in to share a story</Text>
+        <Text style={styles.authText}>Community stories remain available to browse without an account.</Text>
+        <Button title="Sign In" onPress={() => router.replace('/(auth)/login')} />
+        <TouchableOpacity onPress={() => router.replace('/stories/index')}>
+          <Text style={styles.browseText}>Continue browsing stories</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -146,6 +165,13 @@ export default function CreateStoryScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
+  authRequired: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    padding: Spacing.xl, gap: Spacing.md, backgroundColor: Colors.background,
+  },
+  authTitle: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.text.primary, textAlign: 'center' },
+  authText: { fontSize: FontSize.sm, color: Colors.text.secondary, lineHeight: 21, textAlign: 'center' },
+  browseText: { fontSize: FontSize.sm, color: Colors.primary, fontWeight: FontWeight.semibold },
   scroll: {},
   section: { padding: Spacing.base, gap: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border },
   sectionTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold, color: Colors.text.primary },

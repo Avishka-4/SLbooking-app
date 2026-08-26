@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '../../src/context/AuthContext';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
@@ -35,7 +36,7 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
     items: [
       { icon: 'megaphone-outline', label: 'Manage Ads', sub: 'Your active ads', route: '/profile/manage-ads', requiresAuth: true },
       { icon: 'add-circle-outline', label: 'Create Ad', sub: 'Launch a sponsored campaign', route: '/profile/create-sponsored-ad', requiresAuth: true },
-      { icon: 'pricetag-outline', label: 'Ad Packages', sub: 'View pricing', route: '/ad-pricing' },
+      { icon: 'pricetag-outline', label: 'Packages & Pricing', sub: 'Listings, advertisements and bank details', route: '/ad-pricing' },
     ],
   },
   {
@@ -47,7 +48,7 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
   {
     title: 'Community',
     items: [
-      { icon: 'newspaper-outline', label: 'Community Stories', route: '/stories/index' },
+      { icon: 'newspaper-outline', label: 'Community Stories', sub: 'Browse without signing in', route: '/stories/index' },
       { icon: 'help-circle-outline', label: 'FAQs', route: '/faqs' },
       { icon: 'headset-outline', label: 'Support', route: '/support' },
       { icon: 'shield-checkmark-outline', label: 'Privacy & Legal', route: '/legal/privacy' },
@@ -58,16 +59,50 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
+  const entranceValues = useRef(
+    Array.from({ length: MENU_SECTIONS.length + 2 }, () => new Animated.Value(0)),
+  ).current;
+
+  useEffect(() => {
+    const entranceAnimation = Animated.stagger(
+      60,
+      entranceValues.map((value) => Animated.spring(value, {
+        toValue: 1,
+        tension: 90,
+        friction: 12,
+        useNativeDriver: true,
+      })),
+    );
+
+    entranceAnimation.start();
+    return () => entranceAnimation.stop();
+  }, [entranceValues]);
+
+  const entranceStyle = (index: number) => ({
+    opacity: entranceValues[index],
+    transform: [{
+      translateY: entranceValues[index].interpolate({
+        inputRange: [0, 1],
+        outputRange: [16, 0],
+      }),
+    }],
+  });
+
+  const goTo = (route: string) => {
+    void Haptics.selectionAsync();
+    router.push(route as any);
+  };
 
   const navigate = (item: MenuItem) => {
     if (item.requiresAuth && !user) {
-      router.push('/(auth)/login');
+      goTo('/(auth)/login');
       return;
     }
-    router.push(item.route as any);
+    goTo(item.route);
   };
 
   const handleLogout = () => {
+    void Haptics.selectionAsync();
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -77,6 +112,7 @@ export default function ProfileScreen() {
           setLoggingOut(true);
           try {
             await logout();
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             Toast.show({ type: 'success', text1: 'Signed out successfully' });
           } finally {
             setLoggingOut(false);
@@ -93,7 +129,8 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
-        <LinearGradient colors={[Colors.primaryDarker, Colors.primaryDark, Colors.primary]} style={styles.header}>
+        <Animated.View style={entranceStyle(0)}>
+          <LinearGradient colors={[Colors.primaryDarker, Colors.primaryDark, Colors.primary]} style={styles.header}>
           <View style={styles.headerContent}>
             <View style={styles.avatarSection}>
               <View style={styles.avatarWrap}>
@@ -101,7 +138,8 @@ export default function ProfileScreen() {
                 {user && (
                   <TouchableOpacity
                     style={styles.editAvatarBtn}
-                    onPress={() => router.push('/profile/edit')}
+                    onPress={() => goTo('/profile/edit')}
+                    activeOpacity={0.75}
                   >
                     <Ionicons name="camera" size={14} color="#fff" />
                   </TouchableOpacity>
@@ -120,12 +158,12 @@ export default function ProfileScreen() {
             </View>
 
             {user ? (
-              <TouchableOpacity style={styles.editBtn} onPress={() => router.push('/profile/edit')}>
+              <TouchableOpacity style={styles.editBtn} onPress={() => goTo('/profile/edit')} activeOpacity={0.8}>
                 <Ionicons name="create-outline" size={18} color={Colors.primary} />
                 <Text style={styles.editBtnText}>Edit Profile</Text>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={styles.editBtn} onPress={() => router.push('/(auth)/login')}>
+              <TouchableOpacity style={styles.editBtn} onPress={() => goTo('/(auth)/login')} activeOpacity={0.8}>
                 <Ionicons name="log-in-outline" size={18} color={Colors.primary} />
                 <Text style={styles.editBtnText}>Sign In</Text>
               </TouchableOpacity>
@@ -135,38 +173,20 @@ export default function ProfileScreen() {
           {user && !user.isVerified && (
             <TouchableOpacity
               style={styles.verifyBanner}
-              onPress={() => router.push('/(auth)/verify-email')}
+              onPress={() => goTo('/(auth)/verify-email')}
+              activeOpacity={0.8}
             >
               <Ionicons name="warning-outline" size={16} color="#92400e" />
               <Text style={styles.verifyText}>Verify your email to unlock all features</Text>
               <Ionicons name="chevron-forward" size={14} color="#92400e" />
             </TouchableOpacity>
           )}
-        </LinearGradient>
-
-        {/* Stats row */}
-        {user && (
-          <View style={styles.statsCard}>
-            <TouchableOpacity style={styles.statItem} onPress={() => router.push('/profile/hosted-by-me')}>
-              <Text style={styles.statNumber}>0</Text>
-              <Text style={styles.statLabel}>Listings</Text>
-            </TouchableOpacity>
-            <View style={styles.statDivider} />
-            <TouchableOpacity style={styles.statItem} onPress={() => router.push('/profile/liked-posts')}>
-              <Text style={styles.statNumber}>0</Text>
-              <Text style={styles.statLabel}>Saved</Text>
-            </TouchableOpacity>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>0</Text>
-              <Text style={styles.statLabel}>Reviews</Text>
-            </View>
-          </View>
-        )}
+          </LinearGradient>
+        </Animated.View>
 
         {/* Menu Sections */}
-        {MENU_SECTIONS.map((section) => (
-          <View key={section.title} style={styles.section}>
+        {MENU_SECTIONS.map((section, sectionIndex) => (
+          <Animated.View key={section.title} style={[styles.section, entranceStyle(sectionIndex + 1)]}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
             <View style={[styles.menuCard, Shadow.sm]}>
               {section.items.map((item, idx) => (
@@ -196,40 +216,43 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-          </View>
+          </Animated.View>
         ))}
 
         {/* Sign Out / Sign In */}
         {user ? (
-          <View style={styles.section}>
+          <Animated.View style={[styles.section, entranceStyle(MENU_SECTIONS.length + 1)]}>
             <TouchableOpacity
               style={[styles.logoutBtn, Shadow.sm]}
               onPress={handleLogout}
               disabled={loggingOut}
+              activeOpacity={0.8}
             >
               <Ionicons name="log-out-outline" size={20} color={Colors.destructive} />
               <Text style={styles.logoutText}>{loggingOut ? 'Signing out...' : 'Sign Out'}</Text>
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         ) : (
-          <View style={styles.section}>
+          <Animated.View style={[styles.section, entranceStyle(MENU_SECTIONS.length + 1)]}>
             <TouchableOpacity
               style={[styles.loginBtn, Shadow.sm]}
-              onPress={() => router.push('/(auth)/login')}
+              onPress={() => goTo('/(auth)/login')}
+              activeOpacity={0.8}
             >
               <Ionicons name="log-in-outline" size={20} color="#fff" />
               <Text style={styles.loginBtnText}>Sign In to your account</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.registerBtn}
-              onPress={() => router.push('/(auth)/register')}
+              onPress={() => goTo('/(auth)/register')}
+              activeOpacity={0.7}
             >
               <Text style={styles.registerBtnText}>Create a new account</Text>
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         )}
 
-        <Text style={styles.version}>SLbooking v1.0.0 • Sri Lanka's #1 Marketplace</Text>
+        <Text style={styles.version}>SLbooking v1.0.0 • Explore Sri Lanka</Text>
         <View style={{ height: 80 }} />
       </ScrollView>
     </SafeAreaView>
@@ -270,16 +293,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md, padding: 12,
   },
   verifyText: { flex: 1, fontSize: FontSize.xs, color: '#92400e', fontWeight: FontWeight.medium },
-
-  statsCard: {
-    flexDirection: 'row', backgroundColor: Colors.surface,
-    marginHorizontal: Spacing.base, marginTop: -1,
-    borderRadius: Radius.lg, padding: 16, ...Shadow.sm,
-  },
-  statItem: { flex: 1, alignItems: 'center', gap: 3 },
-  statNumber: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, color: Colors.text.primary },
-  statLabel: { fontSize: FontSize.xs, color: Colors.text.secondary },
-  statDivider: { width: 1, backgroundColor: Colors.border },
 
   section: { paddingHorizontal: Spacing.base, paddingTop: Spacing.lg },
   sectionTitle: {

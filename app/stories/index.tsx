@@ -25,8 +25,13 @@ export default function StoriesScreen() {
     try {
       const data = await api.stories.getAll({ category: category || undefined, limit: 30 });
       if (user && data.length) {
-        const votes = await api.stories.getMyVotes(data.map((story) => story.id));
-        setStories(data.map((story) => ({ ...story, user_vote: votes[story.id] || null })));
+        try {
+          const votes = await api.stories.getMyVotes(data.map((story) => story.id));
+          setStories(data.map((story) => ({ ...story, user_vote: votes[story.id] || null })));
+        } catch {
+          // Story browsing is public, so a vote-state failure must not hide the feed.
+          setStories(data);
+        }
       } else {
         setStories(data);
       }
@@ -61,14 +66,15 @@ export default function StoriesScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Community Stories</Text>
-          <Text style={styles.sub}>Share & discover experiences</Text>
+          <Text style={styles.sub}>{user ? 'Share & discover experiences' : 'Browse freely without signing in'}</Text>
         </View>
-        {user && (
-          <TouchableOpacity style={styles.writeBtn} onPress={() => router.push('/stories/create')}>
-            <Ionicons name="create-outline" size={18} color="#fff" />
-            <Text style={styles.writeBtnText}>Write</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          style={styles.writeBtn}
+          onPress={() => user ? router.push('/stories/create') : router.push('/(auth)/login')}
+        >
+          <Ionicons name="create-outline" size={18} color="#fff" />
+          <Text style={styles.writeBtnText}>Write</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Category filter */}

@@ -72,15 +72,6 @@ export default function LoginScreen() {
     });
   };
 
-  const handleFacebookLogin = () => {
-    Haptics.selectionAsync();
-    Toast.show({
-      type: 'info',
-      text1: 'Facebook sign-in is being prepared',
-      text2: 'It will be enabled after secure mobile deep-link support is released.',
-    });
-  };
-
   return (
     <LinearGradient colors={['#f0fdf4', '#dcfce7', Colors.background]} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
@@ -110,7 +101,7 @@ export default function LoginScreen() {
                 style={styles.logo}
                 contentFit="contain"
               />
-              <Text style={styles.tagline}>Sri Lanka's #1 Marketplace</Text>
+              <Text style={styles.tagline}>Explore Sri Lanka. Discover more.</Text>
             </Animated.View>
 
             {/* Card */}
@@ -162,7 +153,7 @@ export default function LoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              {/* Social Login Buttons */}
+              {/* Google Login */}
               <View style={styles.socialRow}>
                 <TouchableOpacity
                   style={[styles.socialBtn, Shadow.sm]}
@@ -172,17 +163,8 @@ export default function LoginScreen() {
                   <Ionicons name="logo-google" size={18} color="#EA4335" />
                   <Text style={styles.socialBtnText}>Google</Text>
                 </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.socialBtn, Shadow.sm]}
-                  onPress={handleFacebookLogin}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="logo-facebook" size={18} color="#1877F2" />
-                  <Text style={styles.socialBtnText}>Facebook</Text>
-                </TouchableOpacity>
               </View>
-              <Text style={styles.oauthNote}>Secure mobile callbacks are required before social sign-in can open.</Text>
+              <Text style={styles.oauthNote}>Secure mobile callbacks are required before Google sign-in can open.</Text>
 
               {/* Continue as Guest Button */}
               <TouchableOpacity
@@ -208,7 +190,7 @@ export default function LoginScreen() {
                   router.push('/(auth)/register');
                 }}
               >
-                <Text style={styles.registerText}>Don't have an account? </Text>
+                <Text style={styles.registerText}>Don’t have an account? </Text>
                 <Text style={styles.registerLink}>Sign up free</Text>
               </TouchableOpacity>
             </Animated.View>
@@ -217,7 +199,7 @@ export default function LoginScreen() {
             <Animated.View style={[styles.trustRow, { opacity: fadeAnim }]}>
               {[
                 { icon: 'shield-checkmark-outline', text: 'Secure' },
-                { icon: 'people-outline', text: '10K+ Users' },
+                { icon: 'people-outline', text: 'Community' },
                 { icon: 'star-outline', text: 'Trusted' },
               ].map((item) => (
                 <View key={item.text} style={styles.trustItem}>

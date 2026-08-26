@@ -23,7 +23,10 @@ import {
 } from '../../src/lib/constants';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const ALL_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
+const CATEGORY_GROUPS: Array<{ label: string; categories: ListingCategory[] }> = [
+  { label: 'Services', categories: ['rental', 'lifestyle'] },
+  { label: 'Market', categories: ['business', 'land'] },
+];
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
@@ -137,12 +140,20 @@ export default function ExploreScreen() {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catTabs}>
         <FilterChip label="All" active={!activeCategory} onPress={() => setActiveCategory('')} />
-        {ALL_CATEGORIES.map((cat) => (
-          <FilterChip
-            key={cat} label={CATEGORY_LABELS[cat] || cat}
-            active={activeCategory === cat}
-            onPress={() => setActiveCategory(activeCategory === cat ? '' : cat)}
-          />
+        {CATEGORY_GROUPS.map((group) => (
+          <React.Fragment key={group.label}>
+            <View style={styles.categoryFamily}>
+              <Text style={styles.categoryFamilyText}>{group.label}</Text>
+            </View>
+            {group.categories.map((category) => (
+              <FilterChip
+                key={category}
+                label={CATEGORY_LABELS[category] || category}
+                active={activeCategory === category}
+                onPress={() => setActiveCategory(activeCategory === category ? '' : category)}
+              />
+            ))}
+          </React.Fragment>
         ))}
       </ScrollView>
 
@@ -349,6 +360,17 @@ const styles = StyleSheet.create({
     width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.destructive,
   },
   catTabs: { paddingHorizontal: Spacing.base, gap: 8, paddingBottom: Spacing.sm },
+  categoryFamily: {
+    alignSelf: 'center',
+    paddingHorizontal: 4,
+  },
+  categoryFamilyText: {
+    fontSize: 10,
+    color: Colors.primary,
+    fontWeight: FontWeight.bold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
   filterChip: {
     paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: Radius.full, borderWidth: 1.5,

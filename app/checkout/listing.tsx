@@ -120,11 +120,14 @@ export default function ListingCheckoutScreen() {
         {!packages.length && <Text style={styles.empty}>No active packages are available for this category. Pull back and try again later.</Text>}
 
         <View style={[styles.bankCard, Shadow.sm]}>
-          <View style={styles.row}><Ionicons name="business-outline" size={20} color={Colors.accent} /><Text style={styles.cardTitle}>Bank transfer details</Text></View>
-          <Info label="Account" value={BANK_DETAILS.account} />
-          <Info label="Bank" value={BANK_DETAILS.bank} />
-          <Info label="Branch" value={BANK_DETAILS.branch} />
-          <Text style={styles.bankNote}>Transfer the exact package amount and keep a clear receipt image or PDF.</Text>
+          <View style={styles.row}><Ionicons name="business-outline" size={20} color={Colors.accent} /><Text style={styles.cardTitle}>Deposit to this account</Text></View>
+          <Text style={styles.bankInstruction}>
+            You must deposit {selected ? `Rs ${selected.price_lkr.toLocaleString()}` : 'the exact selected package amount'} to the account below before uploading your receipt.
+          </Text>
+          <Info label="Account Number" value={BANK_DETAILS.account} />
+          <Info label="Bank name and code" value={BANK_DETAILS.bank} />
+          <Info label="Branch name and code" value={BANK_DETAILS.branch} />
+          <Text style={styles.bankNote}>Keep a clear receipt image or PDF as proof of payment.</Text>
         </View>
 
         <TouchableOpacity style={[styles.receiptCard, receipt && styles.receiptReady]} onPress={pickReceipt}>
@@ -163,6 +166,7 @@ const styles = StyleSheet.create({
   empty: { color: Colors.text.secondary, textAlign: 'center' },
   bankCard: { backgroundColor: Colors.primaryDarker, borderRadius: Radius.xl, padding: 18, gap: 12 }, row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   cardTitle: { fontSize: FontSize.base, color: '#fff', fontWeight: FontWeight.bold }, infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  bankInstruction: { fontSize: FontSize.sm, color: '#fff', lineHeight: 20, fontWeight: FontWeight.semibold },
   infoLabel: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.65)' }, infoValue: { flex: 1, textAlign: 'right', fontSize: FontSize.sm, color: '#fff', fontWeight: FontWeight.semibold },
   bankNote: { fontSize: FontSize.xs, color: 'rgba(255,255,255,0.7)', lineHeight: 18 },
   receiptCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: Colors.borderFocus, padding: 16 },

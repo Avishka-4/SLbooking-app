@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ActivityIndicator,
+  KeyboardAvoidingView, Keyboard, Platform, ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,7 @@ export default function ConversationScreen() {
   const [sending, setSending] = useState(false);
   const [lastMessageTime, setLastMessageTime] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   const loadMessages = useCallback(async (since?: string) => {
     if (!id) return;
@@ -80,6 +81,21 @@ export default function ConversationScreen() {
     }
   }, [messages.length]);
 
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSubscription = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+    });
+    const hideSubscription = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
   const handleSend = async () => {
     if (!body.trim() || !id) return;
     const msgBody = body.trim();
@@ -128,7 +144,7 @@ export default function ConversationScreen() {
   const otherAvatar = conversation?.other_user_avatar;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Custom Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
@@ -150,8 +166,8 @@ export default function ConversationScreen() {
       </View>
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardAvoider}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
         {/* Messages */}
@@ -163,7 +179,10 @@ export default function ConversationScreen() {
             <MessageBubble message={item} isMine={item.sender_id === user?.id} />
           )}
           contentContainerStyle={styles.messagesList}
+          style={styles.messages}
           showsVerticalScrollIndicator={false}
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <View style={styles.emptyChat}>
               <Ionicons name="chatbubbles-outline" size={48} color={Colors.text.tertiary} />
@@ -173,7 +192,12 @@ export default function ConversationScreen() {
         />
 
         {/* Input Bar */}
-        <View style={[styles.inputBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 12 }]}>
+        <View
+          style={[
+            styles.inputBar,
+            { paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 12) },
+          ]}
+        >
           <TouchableOpacity style={styles.attachBtn} onPress={handleAttachment} disabled={uploading}>
             {uploading ? (
               <ActivityIndicator size="small" color={Colors.primary} />
@@ -209,6 +233,7 @@ export default function ConversationScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
+  keyboardAvoider: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: Spacing.base, paddingVertical: 12,
@@ -222,6 +247,7 @@ const styles = StyleSheet.create({
   headerName: { fontSize: FontSize.base, fontWeight: FontWeight.bold, color: Colors.text.primary },
   headerListing: { fontSize: FontSize.xs, color: Colors.primary, marginTop: 1 },
 
+  messages: { flex: 1 },
   messagesList: { paddingVertical: Spacing.md, gap: 6, flexGrow: 1 },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 60, gap: 12 },
   emptyChatText: { fontSize: FontSize.base, color: Colors.text.tertiary },

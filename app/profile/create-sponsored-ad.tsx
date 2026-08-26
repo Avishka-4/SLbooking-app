@@ -157,8 +157,10 @@ export default function CreateSponsoredAdScreen() {
           </View>
 
           <View style={[styles.bankCard, Shadow.sm]}>
-            <View style={styles.bankTitleRow}><Ionicons name="business-outline" size={20} color={Colors.accent} /><Text style={styles.bankTitle}>Bank transfer</Text></View>
-            <Info label="Account" value={BANK_DETAILS.account} /><Info label="Bank" value={BANK_DETAILS.bank} /><Info label="Branch" value={BANK_DETAILS.branch} />
+            <View style={styles.bankTitleRow}><Ionicons name="business-outline" size={20} color={Colors.accent} /><Text style={styles.bankTitle}>Deposit to this account</Text></View>
+            <Text style={styles.bankInstruction}>You must deposit Rs {amount.toLocaleString()} to the account below before uploading your receipt.</Text>
+            <Info label="Account Number" value={BANK_DETAILS.account} /><Info label="Bank name and code" value={BANK_DETAILS.bank} /><Info label="Branch name and code" value={BANK_DETAILS.branch} />
+            <Text style={styles.bankNote}>Deposit the exact amount shown for the selected advertisement package.</Text>
           </View>
 
           <TouchableOpacity style={[styles.receipt, receipt && styles.receiptReady]} onPress={chooseReceipt}>
@@ -192,6 +194,7 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary }, chipText: { color: Colors.text.secondary, fontSize: FontSize.sm, fontWeight: FontWeight.medium }, chipTextActive: { color: '#fff' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: Colors.primaryLighter, borderRadius: Radius.md, padding: 14 }, totalLabel: { color: Colors.text.secondary, fontSize: FontSize.sm }, total: { color: Colors.primaryDarker, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
   bankCard: { backgroundColor: Colors.primaryDarker, borderRadius: Radius.xl, padding: 17, gap: 11 }, bankTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, bankTitle: { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.base },
+  bankInstruction: { color: '#fff', fontSize: FontSize.sm, lineHeight: 20, fontWeight: FontWeight.semibold }, bankNote: { color: 'rgba(255,255,255,0.72)', fontSize: FontSize.xs, lineHeight: 18 },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 }, infoLabel: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.sm }, infoValue: { flex: 1, color: '#fff', textAlign: 'right', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   receipt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: Colors.borderFocus }, receiptReady: { backgroundColor: Colors.successLight, borderStyle: 'solid' },
   receiptTitle: { color: Colors.text.primary, fontWeight: FontWeight.bold, fontSize: FontSize.sm }, receiptHint: { color: Colors.text.tertiary, fontSize: FontSize.xs, marginTop: 2 }, disclaimer: { color: Colors.text.tertiary, textAlign: 'center', fontSize: FontSize.xs, lineHeight: 18 },

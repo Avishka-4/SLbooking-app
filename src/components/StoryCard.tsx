@@ -52,7 +52,13 @@ export function StoryCard({ story, onVote }: StoryCardProps) {
         <Text style={styles.title} numberOfLines={2}>{story.title}</Text>
         <Text style={styles.desc} numberOfLines={3}>{story.description}</Text>
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.voteBtn} onPress={() => handleVote('up')}>
+          <TouchableOpacity
+            style={styles.voteBtn}
+            onPress={(event) => {
+              event.stopPropagation();
+              handleVote('up');
+            }}
+          >
             <Ionicons
               name={story.user_vote === 'up' ? 'arrow-up-circle' : 'arrow-up-circle-outline'}
               size={20}
@@ -62,7 +68,13 @@ export function StoryCard({ story, onVote }: StoryCardProps) {
               {story.upvotes}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.voteBtn} onPress={() => handleVote('down')}>
+          <TouchableOpacity
+            style={styles.voteBtn}
+            onPress={(event) => {
+              event.stopPropagation();
+              handleVote('down');
+            }}
+          >
             <Ionicons
               name={story.user_vote === 'down' ? 'arrow-down-circle' : 'arrow-down-circle-outline'}
               size={20}
@@ -72,7 +84,10 @@ export function StoryCard({ story, onVote }: StoryCardProps) {
               {story.downvotes}
             </Text>
           </TouchableOpacity>
-          <Text style={styles.readMore}>Read more →</Text>
+          <View style={styles.readMoreWrap}>
+            <Text style={styles.readMore}>Read more</Text>
+            <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -105,5 +120,6 @@ const styles = StyleSheet.create({
   voteCount: { fontSize: FontSize.sm, color: Colors.text.tertiary, fontWeight: FontWeight.medium },
   voteActive: { color: Colors.primary },
   voteDown: { color: Colors.destructive },
-  readMore: { marginLeft: 'auto', fontSize: FontSize.sm, color: Colors.primary, fontWeight: FontWeight.semibold },
+  readMoreWrap: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 1 },
+  readMore: { fontSize: FontSize.sm, color: Colors.primary, fontWeight: FontWeight.semibold },
 });

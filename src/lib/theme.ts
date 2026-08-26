@@ -42,16 +42,16 @@ export const Colors = {
 
   categories: {
     rental: '#1F7A5A',
-    lifestyle: '#A5566E',
-    business: '#315F78',
-    land: '#A8752A',
+    lifestyle: '#2E8B68',
+    business: '#35745E',
+    land: '#5B7F4A',
   },
 
   categoryBg: {
     rental: '#DCEFE5',
-    lifestyle: '#F4E4E9',
-    business: '#E1EDF2',
-    land: '#F4E9D6',
+    lifestyle: '#DFF2E8',
+    business: '#E2EFEA',
+    land: '#E8F0DF',
   },
 
   skeleton: '#e2e8f0',

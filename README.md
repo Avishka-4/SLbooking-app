@@ -29,7 +29,7 @@ Set `EXPO_PUBLIC_API_URL` only when testing against another compatible Next.js A
 
 ## Important release limits
 
-- Google/Facebook login and password-reset completion remain unavailable until the backend supports secure mobile deep links, validated return URLs and PKCE/state handling.
+- Google login and password-reset completion remain unavailable until the backend supports secure mobile deep links, validated return URLs and PKCE/state handling.
 - Listing and sponsored-ad approval remains in the website admin portal; the app only displays returned payment/ad statuses.
 - Messaging polls REST endpoints and has no real-time presence, delivery indicators or push notifications.
 - The app intentionally contains no admin, vehicle, tutoring, reservation, booking, guest-checkout, card-payment, ticket, dispute or cancellation-management flows.

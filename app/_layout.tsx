@@ -19,16 +19,11 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen
                 name="listing/[id]"
-                options={{
-                  headerShown: true,
-                  headerTitle: '',
-                  headerTransparent: true,
-                  headerTintColor: Colors.text.primary,
-                }}
+                options={{ headerShown: false }}
               />
               <Stack.Screen
                 name="conversation/[id]"
-                options={{ headerShown: true, headerTitle: 'Chat', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+                options={{ headerShown: false }}
               />
               <Stack.Screen
                 name="create-listing/index"
@@ -92,7 +87,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="ad-pricing"
-                options={{ headerShown: true, headerTitle: 'Ad Packages', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+                options={{ headerShown: true, headerTitle: 'Packages & Pricing', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
                 name="faqs"
