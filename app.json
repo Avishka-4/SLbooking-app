@@ -57,7 +57,13 @@
           "photosPermission": "Allow SLbooking to access your photos for listings, messages, stories, ads, receipts and your avatar."
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-web-browser",
+        {
+          "experimentalLauncherActivity": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

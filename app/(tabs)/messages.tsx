@@ -11,6 +11,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
+import { resolveMediaUrl } from '../../src/lib/config';
 import type { Conversation } from '../../src/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -60,6 +61,8 @@ export default function MessagesScreen() {
       ? formatDistanceToNow(new Date(item.last_message_at), { addSuffix: true })
       : '';
     const hasUnread = item.unread_count > 0;
+    const avatarUrl = resolveMediaUrl(item.other_user_avatar)
+      || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.other_user_name)}&background=10b981&color=fff`;
 
     return (
       <TouchableOpacity
@@ -69,7 +72,7 @@ export default function MessagesScreen() {
       >
         <View style={styles.avatarWrap}>
           <Image
-            source={{ uri: item.other_user_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.other_user_name)}&background=10b981&color=fff` }}
+            source={{ uri: avatarUrl }}
             style={styles.avatar}
             contentFit="cover"
           />

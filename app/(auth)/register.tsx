@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,13 +14,14 @@ import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 
 export default function RegisterScreen() {
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validate = () => {
@@ -47,6 +49,26 @@ export default function RegisterScreen() {
       Toast.show({ type: 'error', text1: 'Error', text2: msg });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (loading || googleLoading) return;
+    setGoogleLoading(true);
+    try {
+      const signedIn = await loginWithGoogle();
+      if (!signedIn) return;
+      Toast.show({ type: 'success', text1: 'Welcome to SLbooking!' });
+      router.replace('/(tabs)');
+    } catch (err: any) {
+      if (err?.code === 'ACCESS_DENIED') return;
+      Toast.show({
+        type: 'error',
+        text1: 'Google sign-up failed',
+        text2: err?.message || 'Please try again.',
+      });
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -144,12 +166,19 @@ export default function RegisterScreen() {
             {/* Google Sign-up */}
             <View style={styles.socialRow}>
               <TouchableOpacity
-                style={styles.socialBtn}
-                onPress={() => Toast.show({ type: 'info', text1: 'Google sign-up is being prepared', text2: 'It will be enabled after secure mobile deep-link support is released.' })}
+                style={[styles.socialBtn, (loading || googleLoading) && styles.socialBtnDisabled]}
+                onPress={handleGoogleLogin}
+                disabled={loading || googleLoading}
                 activeOpacity={0.8}
               >
-                <Ionicons name="logo-google" size={18} color="#EA4335" />
-                <Text style={styles.socialBtnText}>Google</Text>
+                {googleLoading ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="logo-google" size={18} color="#EA4335" />
+                    <Text style={styles.socialBtnText}>Google</Text>
+                  </>
+                )}
               </TouchableOpacity>
             </View>
 
@@ -234,6 +263,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: Colors.text.primary,
   },
+  socialBtnDisabled: { opacity: 0.65 },
 
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: Spacing.md },
   footerText: { fontSize: FontSize.base, color: Colors.text.secondary },

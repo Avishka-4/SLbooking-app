@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../src/context/AuthContext';
+import { AnimatedIconGlow } from '../../src/components/AnimatedIconGlow';
 import { CATEGORY_LABELS, type SupportedCategory } from '../../src/lib/config';
 import { Colors, FontSize, FontWeight, Radius, Shadow, Spacing } from '../../src/lib/theme';
 
@@ -43,7 +44,11 @@ export default function ChooseListingCategoryScreen() {
                   const visual = VISUALS[category];
                   return (
                     <TouchableOpacity key={category} style={[styles.card, Shadow.sm]} onPress={() => router.push(`/create-listing/${category}`)} activeOpacity={0.86}>
-                      <LinearGradient colors={visual.colors} style={styles.icon}><Ionicons name={visual.icon} size={27} color="#fff" /></LinearGradient>
+                      <AnimatedIconGlow size={50} borderRadius={16}>
+                        <LinearGradient colors={visual.colors} style={styles.icon}>
+                          <Ionicons name={visual.icon} size={27} color="#fff" />
+                        </LinearGradient>
+                      </AnimatedIconGlow>
                       <Text style={styles.cardTitle}>{CATEGORY_LABELS[category]}</Text>
                       <Text style={styles.cardCopy}>{visual.copy}</Text>
                       <Ionicons name="arrow-forward-circle" size={22} color={Colors.primary} />

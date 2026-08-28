@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { isSupportedCategory, resolveMediaUrl } from './config';
-import type { Listing, ListingBusiness, ListingCategoryData, ListingLand, ListingLifestyle, ListingRental, Review, Story, StoryMedia } from './types';
+import type {
+  Conversation, Listing, ListingBusiness, ListingCategoryData, ListingLand,
+  ListingLifestyle, ListingRental, Message, Review, Story, StoryMedia,
+} from './types';
 
 export class ApiError extends Error {
   status?: number;
@@ -24,8 +27,11 @@ export function apiErrorFrom(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as any;
     const nested = body?.error;
-    const message = nested?.message || body?.message || error.message || 'Something went wrong';
-    return new ApiError(message, error.response?.status, nested?.code || body?.code);
+    const message = (typeof nested === 'string' ? nested : nested?.message)
+      || body?.message
+      || error.message
+      || 'Something went wrong';
+    return new ApiError(message, error.response?.status, typeof nested === 'object' ? nested?.code : body?.code);
   }
   return new ApiError(error instanceof Error ? error.message : 'Something went wrong');
 }
@@ -35,6 +41,82 @@ export function unwrap<T = any>(payload: any): T {
     return payload.data as T;
   }
   return payload as T;
+}
+
+function firstString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/** Normalize the public conversation contract and tolerate older nested profile shapes. */
+export function normalizeConversation(raw: any): Conversation {
+  const other = raw?.other_user ?? raw?.otherUser ?? raw?.other_profile
+    ?? raw?.otherProfile ?? raw?.profile ?? null;
+  const avatar = firstString(
+    raw?.other_user_avatar,
+    raw?.otherUserAvatar,
+    raw?.other_user_avatar_url,
+    other?.avatar,
+    other?.avatar_url,
+    other?.avatarUrl,
+    raw?.participant_avatar,
+  );
+
+  return {
+    ...raw,
+    listing_id: raw?.listing_id ?? raw?.listingId ?? null,
+    listing_title: raw?.listing_title ?? raw?.listingTitle ?? raw?.listing?.title ?? null,
+    listing_category: isSupportedCategory(raw?.listing_category ?? raw?.listingCategory ?? raw?.listing?.category)
+      ? (raw.listing_category ?? raw.listingCategory ?? raw.listing.category)
+      : null,
+    other_user_id: firstString(raw?.other_user_id, raw?.otherUserId, other?.id) ?? '',
+    other_user_name: firstString(
+      raw?.other_user_name,
+      raw?.otherUserName,
+      other?.name,
+      other?.full_name,
+      other?.fullName,
+    ) ?? 'User',
+    other_user_avatar: resolveMediaUrl(avatar) ?? null,
+    last_message: raw?.last_message ?? raw?.lastMessage ?? null,
+    unread_count: toNumber(raw?.unread_count ?? raw?.unreadCount),
+    last_message_at: raw?.last_message_at ?? raw?.lastMessageAt ?? null,
+  } as Conversation;
+}
+
+/** Resolve sender and attachment media returned as relative website paths. */
+export function normalizeMessage(raw: any): Message {
+  const sender = raw?.sender ?? raw?.sender_profile ?? raw?.senderProfile ?? raw?.profile ?? null;
+  const avatar = firstString(
+    raw?.sender_avatar,
+    raw?.senderAvatar,
+    raw?.sender_avatar_url,
+    sender?.avatar,
+    sender?.avatar_url,
+    sender?.avatarUrl,
+  );
+
+  return {
+    ...raw,
+    conversation_id: raw?.conversation_id ?? raw?.conversationId ?? '',
+    sender_id: firstString(raw?.sender_id, raw?.senderId, sender?.id) ?? '',
+    body: raw?.body ?? null,
+    attachment_url: resolveMediaUrl(
+      firstString(raw?.attachment_url, raw?.attachmentUrl, raw?.attachment?.url),
+    ) ?? null,
+    read_at: raw?.read_at ?? raw?.readAt ?? null,
+    created_at: raw?.created_at ?? raw?.createdAt,
+    sender_name: firstString(
+      raw?.sender_name,
+      raw?.senderName,
+      sender?.name,
+      sender?.full_name,
+      sender?.fullName,
+    ),
+    sender_avatar: resolveMediaUrl(avatar) ?? null,
+  } as Message;
 }
 
 function normalizeReview(raw: any): Review {

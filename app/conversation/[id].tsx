@@ -14,6 +14,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { MessageBubble } from '../../src/components/MessageBubble';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
+import { resolveMediaUrl } from '../../src/lib/config';
 import type { Message, Conversation } from '../../src/lib/types';
 
 export default function ConversationScreen() {
@@ -141,7 +142,7 @@ export default function ConversationScreen() {
   if (loading) return <LoadingSpinner fullScreen />;
 
   const otherName = conversation?.other_user_name || 'User';
-  const otherAvatar = conversation?.other_user_avatar;
+  const otherAvatar = resolveMediaUrl(conversation?.other_user_avatar);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -176,7 +177,12 @@ export default function ConversationScreen() {
           data={messages}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <MessageBubble message={item} isMine={item.sender_id === user?.id} />
+            <MessageBubble
+              message={item}
+              isMine={item.sender_id === user?.id}
+              fallbackAvatar={otherAvatar}
+              fallbackName={otherName}
+            />
           )}
           contentContainerStyle={styles.messagesList}
           style={styles.messages}

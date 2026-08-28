@@ -3,7 +3,14 @@ import type { SupportedCategory } from './config';
 export type ListingCategory = SupportedCategory;
 export type ListingStatus = 'active' | 'draft' | 'pending_payment' | 'expired' | 'suspended';
 
-export interface LocalAsset { uri: string; name: string; type: string; size?: number }
+export interface LocalAsset {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+  /** The browser File returned by expo-image-picker. Native uploads use `uri`. */
+  file?: Blob;
+}
 
 export interface ListingRental {
   property_type?: string; bedrooms?: number; bathrooms?: number; area_sqft?: number;
@@ -115,7 +122,8 @@ export interface SponsoredAd {
   id: string; user_id?: string | null; headline: string; description?: string | null;
   image_url: string; cta_text?: string | null; advertiser_name: string; category?: string | null;
   link?: string | null; status?: 'pending' | 'active' | 'rejected'; slip_url?: string | null;
-  payment_ref?: string | null; amount_lkr?: number | null; duration_days?: number | null; created_at?: string;
+  payment_ref?: string | null; amount_lkr?: number | null; duration_days?: number | null;
+  expires_at?: string | null; created_at?: string;
 }
 
 export interface SearchResult {
@@ -127,7 +135,7 @@ export interface FilterOptions {
   category?: ListingCategory; district?: string; status?: ListingStatus | 'all'; q?: string;
   user_id?: string; featured?: boolean; page?: number; limit?: number; property_type?: string;
   bedrooms?: number; furnished?: boolean; land_type?: string; service_type?: string;
-  business_type?: string; min_price?: number; max_price?: number;
+  business_type?: string; min_price?: number; max_price?: number; min_rating?: number;
 }
 
 export interface CheckoutDraft {

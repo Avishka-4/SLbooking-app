@@ -143,20 +143,29 @@ export default function CreateListingScreen() {
 
   const uploadImages = async (): Promise<string[]> => {
     const urls: string[] = [];
-    for (const asset of images) {
-      const filename = asset.fileName || asset.uri.split('/').pop() || 'listing.jpg';
+    for (const [index, asset] of images.entries()) {
       const contentType = asset.mimeType || 'image/jpeg';
-      const { upload_url, public_url } = await api.upload.presign(filename, contentType, 'listing');
-      const blob = await fetch(asset.uri).then((response) => response.blob());
-      await api.upload.uploadToS3(upload_url, blob, contentType);
-      urls.push(public_url);
+      const publicUrl = await api.upload.listingImage({
+        uri: asset.uri,
+        name: asset.fileName || asset.uri.split('/').pop() || `listing-${index + 1}.jpg`,
+        type: contentType,
+        size: asset.fileSize,
+        file: asset.file,
+      });
+      if (!publicUrl) throw new Error(`Photo ${index + 1} could not be stored. Please choose it again.`);
+      urls.push(publicUrl);
     }
     return urls;
   };
 
   const handleSubmit = async () => {
     if (!title.trim()) { Toast.show({ type: 'error', text1: 'Title is required' }); return; }
-    if (!price) { Toast.show({ type: 'error', text1: 'Price is required' }); return; }
+    const normalizedPrice = price.replace(/,/g, '').trim();
+    const numericPrice = Number(normalizedPrice);
+    if (!normalizedPrice || !Number.isFinite(numericPrice) || numericPrice < 0) {
+      Toast.show({ type: 'error', text1: 'Enter a valid price' });
+      return;
+    }
     if (!district) { Toast.show({ type: 'error', text1: 'District is required' }); return; }
     if (!province) { Toast.show({ type: 'error', text1: 'Province is required' }); return; }
     if (!description.trim()) { Toast.show({ type: 'error', text1: 'Description is required' }); return; }
@@ -172,7 +181,7 @@ export default function CreateListingScreen() {
         category: cat,
         title: title.trim(),
         description: description.trim(),
-        price: parseFloat(price),
+        price: numericPrice,
         price_unit: priceUnit,
         district,
         province,

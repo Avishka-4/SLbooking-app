@@ -17,7 +17,10 @@ interface StoryCardProps {
 export function StoryCard({ story, onVote }: StoryCardProps) {
   const { user } = useAuth();
   const imageUrl = story.media_urls?.[0]?.url;
-  const timeAgo = formatDistanceToNow(new Date(story.created_at), { addSuffix: true });
+  const createdAt = new Date(story.created_at);
+  const timeAgo = Number.isNaN(createdAt.getTime())
+    ? 'Recently'
+    : formatDistanceToNow(createdAt, { addSuffix: true });
 
   const handleVote = async (vote: 'up' | 'down') => {
     if (!user) { router.push('/(auth)/login'); return; }

@@ -1,6 +1,6 @@
 # SLbooking mobile app
 
-The Expo/React Native client for the public-user side of SLbooking. It supports Rentals, Lifestyle, Businesses and Lands and communicates only with the deployed Next.js API at `https://slbooking.lk`.
+The Expo/React Native client for the public-user side of SLbooking. It supports Rentals, Lifestyle, Businesses and Lands and communicates only with the deployed Next.js API at `https://www.slbooking.lk`.
 
 The app does not connect directly to Supabase, AWS, SMTP, OAuth providers or any administrator API. Authentication uses the platform cookie store for the HTTP-only `slb_access` and `slb_refresh` cookies. Administrator accounts are rejected and redirected to the website portal.
 
@@ -25,11 +25,11 @@ For an optimized internal release build, use `npm run android:standalone`. The c
 
 The optional React Native New Architecture is disabled because this Windows workspace path exceeds CMake's legacy 260-character generated-file limit when New Architecture codegen is enabled.
 
-Set `EXPO_PUBLIC_API_URL` only when testing against another compatible Next.js API origin. Production defaults to `https://slbooking.lk`.
+Set `EXPO_PUBLIC_API_URL` only when testing against another compatible Next.js API origin. Production defaults to the canonical `https://www.slbooking.lk` host to avoid redirecting native upload bodies.
 
 ## Important release limits
 
-- Google login and password-reset completion remain unavailable until the backend supports secure mobile deep links, validated return URLs and PKCE/state handling.
+- Google login uses the secure `slbooking://auth/callback` deep link, PKCE/state validation and the website's one-time mobile cookie exchange. Password-reset completion remains unavailable until its mobile deep-link callback is added.
 - Listing and sponsored-ad approval remains in the website admin portal; the app only displays returned payment/ad statuses.
 - Messaging polls REST endpoints and has no real-time presence, delivery indicators or push notifications.
 - The app intentionally contains no admin, vehicle, tutoring, reservation, booking, guest-checkout, card-payment, ticket, dispute or cancellation-management flows.

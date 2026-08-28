@@ -20,10 +20,10 @@ const SUPPORT_OPTIONS = [
     color: Colors.info,
   },
   {
-    icon: 'call-outline' as const,
-    title: 'Phone Support',
-    subtitle: SUPPORT.phoneDisplay,
-    action: () => Linking.openURL(SUPPORT.phoneUrl),
+    icon: 'logo-whatsapp' as const,
+    title: 'WhatsApp Support',
+    subtitle: SUPPORT.whatsappDisplay,
+    action: () => Linking.openURL(SUPPORT.whatsappUrl),
     color: Colors.success,
   },
 ];
@@ -62,7 +62,7 @@ export default function SupportScreen() {
               <Ionicons name="headset" size={36} color={Colors.primary} />
             </View>
             <Text style={styles.heroTitle}>We're here to help</Text>
-            <Text style={styles.heroSub}>Call during business hours or compose an email from the app</Text>
+            <Text style={styles.heroSub}>Message us on WhatsApp or compose an email from the app</Text>
           </LinearGradient>
 
           {/* Quick Contact */}

@@ -41,7 +41,7 @@ const POLICIES = {
     title: 'Refund Policy', icon: 'return-down-back-outline' as const,
     intro: 'There is currently no in-app refund-request workflow or refund-request API.',
     sections: [
-      ['Questions about a transfer', `Contact ${SUPPORT.email} or ${SUPPORT.phoneDisplay} with your payment reference. Do not submit the same receipt repeatedly.`],
+      ['Questions about a transfer', `Email ${SUPPORT.email} or message ${SUPPORT.whatsappDisplay} on WhatsApp with your payment reference. Do not submit the same receipt repeatedly.`],
       ['Status', 'If SLbooking records a refund, Payment History can display the refunded status. Displaying a status does not create a separate in-app request process.'],
     ],
   },
@@ -57,8 +57,8 @@ const POLICIES = {
     title: 'Support Policy', icon: 'headset-outline' as const,
     intro: 'Support information is provided without an in-app ticket-management system.',
     sections: [
-      ['How to contact us', `Call ${SUPPORT.phoneDisplay} during ${SUPPORT.hours}, or compose an email to ${SUPPORT.email}.`],
-      ['No ticket endpoint', 'The app opens your email client and does not submit, track, escalate or close support tickets through an API.'],
+      ['How to contact us', `Message ${SUPPORT.whatsappDisplay} on WhatsApp during ${SUPPORT.hours}, or compose an email to ${SUPPORT.email}.`],
+      ['No ticket endpoint', 'The app opens WhatsApp or your email client and does not submit, track, escalate or close support tickets through an API.'],
       ['Address', SUPPORT.address.replace('\n', ', ')],
     ],
   },

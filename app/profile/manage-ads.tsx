@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -16,20 +16,34 @@ import { format } from 'date-fns';
 export default function ManageAdsScreen() {
   const [ads, setAds] = useState<SponsoredAd[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    api.ads.getMine()
-      .then(setAds)
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const loadAds = useCallback(async (pullToRefresh = false) => {
+    if (pullToRefresh) setRefreshing(true);
+    setError('');
+    try {
+      setAds(await api.ads.getMine());
+    } catch (loadError: any) {
+      setError(loadError?.message || 'Could not load your advertisements.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    void loadAds();
+  }, [loadAds]));
 
   if (loading) return <LoadingSpinner fullScreen />;
 
   const renderItem = ({ item }: { item: SponsoredAd }) => (
     <View style={[styles.card, Shadow.sm]}>
       <View style={styles.cardTop}>
-        {item.image_url ? <Image source={{ uri: item.image_url }} style={styles.thumb} contentFit="cover" /> : <View style={styles.iconWrap}><Ionicons name="megaphone" size={22} color={Colors.primary} /></View>}
+        {item.image_url && !isVideoUrl(item.image_url)
+          ? <Image source={{ uri: item.image_url }} style={styles.thumb} contentFit="cover" />
+          : <View style={styles.iconWrap}><Ionicons name={isVideoUrl(item.image_url) ? 'videocam' : 'megaphone'} size={22} color={Colors.primary} /></View>}
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{item.headline}</Text>
           <Text style={styles.ref}>{item.advertiser_name}{item.payment_ref ? ` - ${item.payment_ref}` : ''}</Text>
@@ -49,6 +63,9 @@ export default function ManageAdsScreen() {
             <Text style={styles.meta}>{item.duration_days} days</Text>
           </>
         )}
+        {item.status === 'active' && item.expires_at && (
+          <Text style={styles.meta}>Expires {format(new Date(item.expires_at), 'MMM d, yyyy')}</Text>
+        )}
         {item.amount_lkr != null && <Text style={styles.amount}>LKR {Number(item.amount_lkr).toLocaleString()}</Text>}
       </View>
     </View>
@@ -60,28 +77,46 @@ export default function ManageAdsScreen() {
         data={ads}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        ListHeaderComponent={
+        ListHeaderComponent={<>
           <Button
             title="Create New Ad"
             onPress={() => router.push('/profile/create-sponsored-ad' as any)}
             icon={<Ionicons name="add" size={18} color="#fff" />}
             style={{ margin: Spacing.base }}
           />
-        }
+          {!!error && (
+            <TouchableOpacity style={styles.errorCard} onPress={() => void loadAds()} activeOpacity={0.8}>
+              <Ionicons name="cloud-offline-outline" size={19} color={Colors.destructive} />
+              <View style={{ flex: 1 }}><Text style={styles.errorTitle}>Could not refresh ads</Text><Text style={styles.errorText}>{error}</Text></View>
+              <Text style={styles.retry}>Retry</Text>
+            </TouchableOpacity>
+          )}
+        </>}
         ListEmptyComponent={
           <EmptyState
             icon="megaphone-outline"
-            title="No active ads"
-            description="Boost your listings with sponsored placements"
+            title="No sponsored ads yet"
+            description="Create an image or video campaign and track website-admin approval here."
             actionLabel="Create Ad"
             onAction={() => router.push('/profile/create-sponsored-ad' as any)}
           />
         }
+        refreshing={refreshing}
+        onRefresh={() => void loadAds(true)}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       />
     </SafeAreaView>
   );
+}
+
+function isVideoUrl(url?: string | null) {
+  if (!url) return false;
+  try {
+    return /\.(mp4|mov|avi)(?:[?&#]|$)/i.test(decodeURIComponent(url));
+  } catch {
+    return /\.(mp4|mov|avi)(?:[?&#]|$)/i.test(url);
+  }
 }
 
 const styles = StyleSheet.create({
@@ -99,4 +134,6 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: FontSize.xs, color: Colors.text.secondary },
   amount: { marginLeft: 'auto', fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+  errorCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: Spacing.base, marginBottom: Spacing.md, padding: 12, borderRadius: Radius.md, backgroundColor: Colors.destructiveLight, borderWidth: 1, borderColor: Colors.destructive },
+  errorTitle: { color: Colors.destructive, fontSize: FontSize.sm, fontWeight: FontWeight.bold }, errorText: { color: Colors.text.secondary, fontSize: FontSize.xs, marginTop: 2 }, retry: { color: Colors.destructive, fontSize: FontSize.sm, fontWeight: FontWeight.bold },
 });

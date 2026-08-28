@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ScrollView,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { api } from '../../src/lib/mobileApi';
 import { useAuth } from '../../src/context/AuthContext';
 import { StoryCard } from '../../src/components/StoryCard';
@@ -15,15 +16,30 @@ import { STORY_CATEGORIES } from '../../src/lib/constants';
 import type { Story } from '../../src/lib/types';
 
 export default function StoriesScreen() {
+  const { published } = useLocalSearchParams<{ published?: string | string[] }>();
   const { user } = useAuth();
   const [stories, setStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const handledPublishedId = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
+  const openComposer = () => {
+    void Haptics.selectionAsync();
+    if (user) router.push('/stories/create');
+    else router.push('/(auth)/login');
+  };
+
+  const load = useCallback(async (categoryOverride?: string) => {
+    const requestedCategory = categoryOverride === undefined ? category : categoryOverride;
+    setLoadError('');
     try {
-      const data = await api.stories.getAll({ category: category || undefined, limit: 30 });
+      const data = await api.stories.getAll({
+        category: requestedCategory || undefined,
+        limit: 30,
+        offset: 0,
+      });
       if (user && data.length) {
         try {
           const votes = await api.stories.getMyVotes(data.map((story) => story.id));
@@ -35,15 +51,30 @@ export default function StoriesScreen() {
       } else {
         setStories(data);
       }
-    } catch {
-      // silent
+    } catch (error: any) {
+      setStories([]);
+      setLoadError(error?.message || 'Please check your connection and try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, [category, user]);
 
-  useEffect(() => { setLoading(true); load(); }, [load]);
+  // Refresh when returning from the composer so a newly published story is
+  // visible immediately without requiring a manual pull-to-refresh.
+  useFocusEffect(useCallback(() => {
+    const publishedId = Array.isArray(published) ? published[0] : published;
+    const isNewPublication = Boolean(
+      publishedId && handledPublishedId.current !== publishedId,
+    );
+
+    if (isNewPublication) {
+      handledPublishedId.current = publishedId || null;
+      setCategory('');
+    }
+    setLoading(true);
+    void load(isNewPublication ? '' : undefined);
+  }, [load, published]));
 
   const handleVote = async (id: string, vote: 'up' | 'down') => {
     setStories((prev) =>
@@ -70,16 +101,34 @@ export default function StoriesScreen() {
         </View>
         <TouchableOpacity
           style={styles.writeBtn}
-          onPress={() => user ? router.push('/stories/create') : router.push('/(auth)/login')}
+          onPress={openComposer}
         >
           <Ionicons name="create-outline" size={18} color="#fff" />
-          <Text style={styles.writeBtnText}>Write</Text>
+          <Text style={styles.writeBtnText}>Post Blog</Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity
+        style={styles.composerCard}
+        onPress={openComposer}
+        activeOpacity={0.86}
+        accessibilityRole="button"
+        accessibilityLabel={user ? 'Create a new community blog' : 'Sign in to create a community blog'}
+      >
+        <View style={styles.composerIcon}>
+          <Ionicons name="create-outline" size={21} color={Colors.primary} />
+        </View>
+        <View style={styles.composerCopy}>
+          <Text style={styles.composerTitle}>{user ? 'Share your experience' : 'Have a story to share?'}</Text>
+          <Text style={styles.composerText}>{user ? 'Write a blog with up to five images or videos.' : 'Sign in to publish your own community blog.'}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
+      </TouchableOpacity>
 
       {/* Category filter */}
       <ScrollView
         horizontal showsHorizontalScrollIndicator={false}
+        style={styles.categoryScroll}
         contentContainerStyle={styles.catRow}
       >
         <TouchableOpacity
@@ -103,6 +152,7 @@ export default function StoriesScreen() {
         <LoadingSpinner fullScreen />
       ) : (
         <FlatList
+          style={styles.feed}
           data={stories}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
@@ -110,11 +160,16 @@ export default function StoriesScreen() {
           )}
           ListEmptyComponent={
             <EmptyState
-              icon="newspaper-outline"
-              title="No stories yet"
-              description="Be the first to share a story with the community"
-              actionLabel={user ? 'Write a Story' : 'Sign in to write'}
-              onAction={() => user ? router.push('/stories/create') : router.push('/(auth)/login')}
+              icon={loadError ? 'cloud-offline-outline' : 'newspaper-outline'}
+              title={loadError ? 'Could not load stories' : 'No stories yet'}
+              description={loadError || 'Be the first to share a story with the community'}
+              actionLabel={loadError ? 'Try Again' : (user ? 'Post Blog' : 'Sign in to post')}
+              onAction={loadError
+                ? () => {
+                  setLoading(true);
+                  void load();
+                }
+                : openComposer}
             />
           }
           refreshControl={
@@ -142,6 +197,21 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full, paddingHorizontal: 16, paddingVertical: 9,
   },
   writeBtnText: { fontSize: FontSize.sm, color: '#fff', fontWeight: FontWeight.semibold },
+  composerCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginHorizontal: Spacing.base, marginBottom: Spacing.md,
+    padding: Spacing.md, borderRadius: Radius.xl,
+    backgroundColor: Colors.primaryLighter,
+    borderWidth: 1, borderColor: Colors.primaryLight,
+  },
+  composerIcon: {
+    width: 42, height: 42, borderRadius: 21,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surface,
+  },
+  composerCopy: { flex: 1 },
+  composerTitle: { fontSize: FontSize.sm, color: Colors.text.primary, fontWeight: FontWeight.bold },
+  composerText: { fontSize: FontSize.xs, color: Colors.text.secondary, lineHeight: 17, marginTop: 2 },
+  categoryScroll: { flexGrow: 0, flexShrink: 0 },
   catRow: { paddingHorizontal: Spacing.base, gap: 8, paddingBottom: Spacing.md },
   catChip: {
     paddingHorizontal: 14, paddingVertical: 7,
@@ -151,5 +221,6 @@ const styles = StyleSheet.create({
   catChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   catText: { fontSize: FontSize.sm, color: Colors.text.secondary, fontWeight: FontWeight.medium },
   catTextActive: { color: '#fff' },
+  feed: { flex: 1 },
   list: { paddingHorizontal: Spacing.base, paddingBottom: 80 },
 });

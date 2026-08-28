@@ -2,12 +2,19 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { api } from '../lib/mobileApi';
 import type { User } from '../lib/types';
 import { Storage } from '../lib/storage';
+import {
+  completeGoogleOAuth,
+  startGoogleOAuth,
+  type GoogleOAuthCallbackParams,
+} from '../lib/googleOAuth';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, phone: string) => Promise<void>;
+  loginWithGoogle: () => Promise<boolean>;
+  completeGoogleLogin: (params: GoogleOAuthCallbackParams) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => void;
   refresh: () => Promise<void>;
@@ -45,6 +52,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
   };
 
+  const loginWithGoogle = useCallback(async () => {
+    const authenticatedUser = await startGoogleOAuth();
+    if (!authenticatedUser) return false;
+    setUser(authenticatedUser);
+    return true;
+  }, []);
+
+  const completeGoogleLogin = useCallback(async (params: GoogleOAuthCallbackParams) => {
+    const authenticatedUser = await completeGoogleOAuth(params);
+    setUser(authenticatedUser);
+  }, []);
+
   const logout = async () => {
     await api.auth.logout();
     setUser(null);
@@ -61,6 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         login,
         register,
+        loginWithGoogle,
+        completeGoogleLogin,
         logout,
         updateUser,
         refresh,

@@ -63,7 +63,13 @@ export default function ListingCheckoutScreen() {
       Toast.show({ type: 'error', text1: 'Receipt is too large', text2: 'The maximum file size is 5 MB.' });
       return;
     }
-    setReceipt({ uri: file.uri, name: file.name, type: file.mimeType || 'application/octet-stream', size: file.size });
+    setReceipt({
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || 'application/octet-stream',
+      size: file.size,
+      file: file.file,
+    });
   };
 
   const submit = async () => {

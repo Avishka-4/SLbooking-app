@@ -1,4 +1,10 @@
-export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://slbooking.lk').replace(/\/$/, '');
+// Use the deployed canonical host directly. The bare domain currently issues a
+// 308 redirect to www; native clients may not replay multipart upload bodies
+// across that redirect and report only a generic "Network Error".
+const configuredApiBaseUrl = (process.env.EXPO_PUBLIC_API_URL || 'https://www.slbooking.lk').replace(/\/$/, '');
+export const API_BASE_URL = configuredApiBaseUrl === 'https://slbooking.lk'
+  ? 'https://www.slbooking.lk'
+  : configuredApiBaseUrl;
 
 export const SUPPORTED_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
 export type SupportedCategory = (typeof SUPPORTED_CATEGORIES)[number];
@@ -11,8 +17,8 @@ export const CATEGORY_LABELS: Record<SupportedCategory, string> = {
 };
 
 export const SUPPORT = {
-  phoneDisplay: '077 8273 163',
-  phoneUrl: 'tel:0778273163',
+  whatsappDisplay: '077 8273163',
+  whatsappUrl: 'https://wa.me/94778273163',
   email: 'slbooking.lk@gmail.com',
   address: 'No. 230/B, Bishop Watha Madha Para,\nBandirippuwa, Lunuwila',
   hours: 'Monday–Friday, 9 AM–6 PM',

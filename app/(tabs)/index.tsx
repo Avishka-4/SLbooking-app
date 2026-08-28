@@ -132,10 +132,10 @@ export default function HomeScreen() {
     try {
       const [featuredRes, recentRes] = await Promise.all([
         api.listings.getAll({ featured: true, limit: 10 }),
-        api.listings.getAll({ limit: 8 }),
+        api.listings.getAll({ limit: 4 }),
       ]);
       setFeatured(featuredRes.data);
-      setRecent(recentRes.data);
+      setRecent(recentRes.data.slice(0, 4));
     } catch {
       // silent
     } finally {
@@ -180,7 +180,7 @@ export default function HomeScreen() {
                 </AnimatedAction>
                 <AnimatedAction
                   style={styles.heroAction}
-                  onPress={() => router.push('/stories/index')}
+                  onPress={() => router.push('/stories')}
                   accessibilityLabel="Blogs"
                 >
                   <Text style={styles.heroActionText}>Blogs</Text>

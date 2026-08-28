@@ -2,11 +2,12 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { API_BASE_URL, assertPublicApiPath, isSupportedCategory, resolveMediaUrl } from './config';
 import { CookieJar } from './cookieJar';
 import {
-  ApiError, apiErrorFrom, normalizeListing, normalizeStory, toNumber, unwrap,
+  ApiError, apiErrorFrom, normalizeConversation, normalizeListing, normalizeMessage,
+  normalizeStory, toNumber, unwrap,
 } from './apiHelpers';
 import type {
-  CheckoutDraft, Conversation, CurrentUser, FilterOptions, Listing, ListingPackage,
-  ListingPayload, LocalAsset, Message, PaginatedResponse, Payment, PublicUser,
+  CheckoutDraft, CurrentUser, FilterOptions, Listing, ListingPackage,
+  ListingPayload, LocalAsset, PaginatedResponse, Payment, PublicUser,
   Review, SearchResult, SponsoredAd, Story, StoryMedia,
 } from './types';
 
@@ -47,7 +48,7 @@ function normalizeUser(payload: any): CurrentUser {
     ...raw,
     role: 'user',
     isVerified: Boolean(raw?.isVerified ?? raw?.is_verified),
-    avatar: resolveMediaUrl(raw?.avatar),
+    avatar: resolveMediaUrl(raw?.avatar ?? raw?.avatar_url),
     joinedDate: raw?.joinedDate ?? raw?.joined_date,
   };
 }
@@ -64,14 +65,74 @@ async function rejectAdminSession(payload: any): Promise<CurrentUser> {
   }
 }
 
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  avi: 'video/x-msvideo',
+};
+
+function uploadContentType(asset: LocalAsset): string {
+  const supplied = asset.type?.toLowerCase().split(';')[0].trim();
+  if (supplied && supplied !== 'application/octet-stream') {
+    return supplied === 'image/jpg' ? 'image/jpeg' : supplied;
+  }
+  const extension = (asset.name || asset.uri)
+    .split(/[?#]/)[0]
+    .match(/\.([a-z0-9]+)$/i)?.[1]
+    ?.toLowerCase();
+  return (extension && MIME_BY_EXTENSION[extension]) || supplied || 'application/octet-stream';
+}
+
 function multipart(asset: LocalAsset, field: string): FormData {
   const form = new FormData();
-  form.append(field, {
-    uri: asset.uri,
-    name: asset.name,
-    type: asset.type,
-  } as any);
+  if (asset.file) {
+    form.append(field, asset.file, asset.name);
+  } else {
+    form.append(field, {
+      uri: asset.uri,
+      name: asset.name,
+      type: uploadContentType(asset),
+    } as any);
+  }
   return form;
+}
+
+async function uploadMultipart(
+  endpoint: string,
+  asset: LocalAsset,
+  field: string,
+  timeout: number,
+  onProgress?: (progress: number) => void,
+): Promise<any> {
+  // Each website upload route validates the file and writes it to the shared
+  // S3 bucket. Let React Native/Axios create the multipart boundary.
+  const { data } = await client.post(endpoint, multipart(asset, field), {
+    timeout,
+    onUploadProgress: (event) => {
+      if (!onProgress || !event.total || event.total <= 0) return;
+      onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    },
+  });
+  onProgress?.(100);
+  return unwrap<any>(data);
+}
+
+function uploadedUrl(raw: any, field: 'public_url' | 'url', label: string): string {
+  const value = raw?.[field];
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new ApiError(`The ${label} upload did not return a media URL.`);
+  }
+  // Keep the API value unchanged when saving it in listings, profiles,
+  // messages, stories, payments and ads. Normalizers resolve relative
+  // /api/media URLs only when rendering them.
+  return value.trim();
 }
 
 function normalizeAd(raw: any): SponsoredAd {
@@ -81,6 +142,21 @@ function normalizeAd(raw: any): SponsoredAd {
     amount_lkr: raw.amount_lkr == null ? null : toNumber(raw.amount_lkr),
     duration_days: raw.duration_days == null ? null : toNumber(raw.duration_days),
   };
+}
+
+function isMissingSponsoredAdDurationColumn(error: unknown): boolean {
+  const failure = apiErrorFrom(error);
+  const message = failure.message.toLowerCase();
+  const mentionsDuration = message.includes('duration_days')
+    || message.includes('duration days');
+  const mentionsSponsoredAds = message.includes('sponsored_ads')
+    || message.includes('sponsored ads');
+  return mentionsDuration
+    && mentionsSponsoredAds
+    && (failure.code === 'PGRST204'
+      || message.includes('schema cache')
+      || message.includes('column')
+      || message.includes('could not find'));
 }
 
 export const api = {
@@ -100,6 +176,18 @@ export const api = {
       const { data } = await client.post('/api/auth/register', { name, email, password, phone });
       await CookieJar.persist();
       await rejectAdminSession(data);
+      const me = await client.get('/api/auth/me');
+      return { user: await rejectAdminSession(me.data) };
+    },
+    async exchangeGoogleCode(code: string, code_verifier: string, redirect_uri: string) {
+      await client.post('/api/auth/google/mobile/exchange', {
+        code,
+        code_verifier,
+        redirect_uri,
+      });
+      // The exchange response sets the same HTTP-only public-user cookies as
+      // email login. Flush the native jar before asking for the complete user.
+      await CookieJar.persist();
       const me = await client.get('/api/auth/me');
       return { user: await rejectAdminSession(me.data) };
     },
@@ -126,7 +214,7 @@ export const api = {
       const { data } = await client.post('/api/auth/reset-password/confirm', { password });
       return data;
     },
-    oauthReady: false,
+    oauthReady: true,
   },
 
   users: {
@@ -135,14 +223,17 @@ export const api = {
       const raw = unwrap<any>(data);
       return {
         ...raw,
-        avatar: resolveMediaUrl(raw.avatar),
+        avatar: resolveMediaUrl(raw.avatar ?? raw.avatar_url),
         joinedDate: raw.joinedDate ?? raw.joined_date,
       } as PublicUser;
     },
     async search(query: string) {
       if (query.trim().length < 2) return [] as PublicUser[];
       const { data } = await client.get('/api/users/search', { params: { q: query.trim() } });
-      return asArray(data).map((raw) => ({ ...raw, avatar: resolveMediaUrl(raw.avatar) })) as PublicUser[];
+      return asArray(data).map((raw) => ({
+        ...raw,
+        avatar: resolveMediaUrl(raw.avatar ?? raw.avatar_url),
+      })) as PublicUser[];
     },
     async updateMe(updates: Partial<Pick<CurrentUser, 'name' | 'phone' | 'location' | 'bio' | 'avatar'>>) {
       const { data } = await client.patch('/api/users/me', updates);
@@ -251,16 +342,18 @@ export const api = {
   },
 
   conversations: {
-    async getAll() { return asArray((await client.get('/api/conversations')).data) as Conversation[]; },
+    async getAll() {
+      return asArray((await client.get('/api/conversations')).data).map(normalizeConversation);
+    },
     async create(other_user_id: string, listing_id?: string) {
-      return unwrap<Conversation>((await client.post('/api/conversations', { other_user_id, listing_id })).data);
+      return normalizeConversation(unwrap<any>((await client.post('/api/conversations', { other_user_id, listing_id })).data));
     },
     async getMessages(id: string, options: { before?: string; since?: string; limit?: number } | string = {}) {
       const params = typeof options === 'string' ? { since: options, limit: 100 } : { ...options, limit: Math.min(100, Math.max(1, options.limit || 100)) };
-      return asArray((await client.get(`/api/conversations/${encodeURIComponent(id)}/messages`, { params })).data) as Message[];
+      return asArray((await client.get(`/api/conversations/${encodeURIComponent(id)}/messages`, { params })).data).map(normalizeMessage);
     },
     async sendMessage(id: string, body = '', attachment_url?: string) {
-      return unwrap<Message>((await client.post(`/api/conversations/${encodeURIComponent(id)}/messages`, { body, attachment_url })).data);
+      return normalizeMessage(unwrap<any>((await client.post(`/api/conversations/${encodeURIComponent(id)}/messages`, { body, attachment_url })).data));
     },
   },
 
@@ -280,7 +373,8 @@ export const api = {
     },
     async create(payload: {
       listing_id?: string; amount_lkr: number; payment_method: 'bank_transfer'; slip_url: string;
-      ad_duration: number; package_id?: string; ad_name?: string; ad_media_url?: string; ad_type?: 'image' | 'video';
+      ad_duration: number; package_id?: string; payment_ref?: string; ad_name?: string;
+      ad_media_url?: string; ad_type?: 'image' | 'video';
     }) {
       return unwrap<Payment>((await client.post('/api/payments', payload)).data);
     },
@@ -309,43 +403,75 @@ export const api = {
     async getMine() { return asArray((await client.get('/api/ads/mine')).data).map(normalizeAd); },
     async create(payload: Pick<SponsoredAd, 'headline' | 'description' | 'image_url' | 'cta_text' | 'advertiser_name' | 'category' | 'link'>) {
       const data = unwrap<any>((await client.post('/api/ads', payload)).data);
-      return { id: data.id as string };
+      if (typeof data?.id !== 'string' || !data.id.trim()) {
+        throw new ApiError('The advertisement was saved without an ID. Check My Ads before trying again.');
+      }
+      return { id: data.id.trim() };
     },
     async attachPayment(payload: { id: string; slip_url: string; payment_ref: string; amount_lkr: number; duration_days: number }) {
-      return unwrap<SponsoredAd>((await client.patch('/api/ads', payload)).data);
+      try {
+        const data = unwrap<any>((await client.patch('/api/ads', payload)).data);
+        if (data?.success !== true) {
+          throw new ApiError('The payment was recorded, but it could not be attached to the advertisement. Try again from this screen.');
+        }
+        return { success: true as const, compatibilityFallback: false as const };
+      } catch (error) {
+        // Some deployed databases have the receipt/payment columns from
+        // migration 011 but not sponsored_ads.duration_days from migration
+        // 012. The payment endpoint has already stored the receipt and the
+        // purchased duration in payments.duration_days, so do not turn that
+        // completed payment into a failed submission (or invite a duplicate
+        // payment on retry). Keep every other PATCH failure retryable.
+        if (isMissingSponsoredAdDurationColumn(error)) {
+          return { success: true as const, compatibilityFallback: true as const };
+        }
+        throw error;
+      }
     },
   },
 
   upload: {
-    async presign(filename: string, contentType: string, context: 'listing' | 'avatar' | 'document' | 'payment_slip' | 'message') {
-      return unwrap<{ upload_url: string; public_url: string; key: string; expires_in: number }>((await client.post('/api/upload/presign', { filename, contentType, context })).data);
-    },
-    async uploadToS3(uploadUrl: string, file: Blob, contentType: string) {
-      await axios.put(uploadUrl, file, { headers: { 'Content-Type': contentType }, timeout: 60000 });
-    },
-    async avatar(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/avatar', multipart(asset, 'file'))).data);
-      return resolveMediaUrl(raw.public_url) || '';
+    async avatar(asset: LocalAsset, onProgress?: (progress: number) => void) {
+      const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      if (!allowedTypes.has(asset.type)) {
+        throw new ApiError('Choose a JPG, PNG, WebP or GIF profile photo.', 400, 'AVATAR_TYPE_INVALID');
+      }
+      if (asset.size != null && asset.size > 2 * 1024 * 1024) {
+        throw new ApiError('Profile photos can be up to 2 MB.', 400, 'AVATAR_TOO_LARGE');
+      }
+
+      try {
+        const raw = await uploadMultipart('/api/upload/avatar', asset, 'file', 60000, onProgress);
+        return uploadedUrl(raw, 'public_url', 'profile photo');
+      } catch (error) {
+        const failure = apiErrorFrom(error);
+        throw new ApiError(
+          `Could not upload the profile photo to SLbooking storage. ${failure.message}`,
+          failure.status,
+          failure.code || 'AVATAR_UPLOAD_FAILED',
+        );
+      }
     },
     async listingImage(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/listing-image', multipart(asset, 'file'))).data);
-      return resolveMediaUrl(raw.public_url) || '';
+      const raw = await uploadMultipart('/api/upload/listing-image', asset, 'file', 90000);
+      return uploadedUrl(raw, 'public_url', 'listing photo');
     },
-    async receipt(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/receipt', multipart(asset, 'receipt'))).data);
-      return resolveMediaUrl(raw.url) || '';
+    async receipt(asset: LocalAsset, onProgress?: (progress: number) => void) {
+      const raw = await uploadMultipart('/api/upload/receipt', asset, 'receipt', 90000, onProgress);
+      return uploadedUrl(raw, 'url', 'receipt');
     },
     async message(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/message', multipart(asset, 'file'))).data);
-      return resolveMediaUrl(raw.public_url) || '';
+      const raw = await uploadMultipart('/api/upload/message', asset, 'file', 90000);
+      return uploadedUrl(raw, 'public_url', 'message image');
     },
-    async storyMedia(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/story-media', multipart(asset, 'file'))).data);
-      return { url: resolveMediaUrl(raw.public_url) || '', type: raw.type === 'video' ? 'video' : 'image' } as StoryMedia;
+    async storyMedia(asset: LocalAsset, onProgress?: (progress: number) => void) {
+      const raw = await uploadMultipart('/api/upload/story-media', asset, 'file', 90000, onProgress);
+      const url = uploadedUrl(raw, 'public_url', 'story media');
+      return { url, type: raw?.type === 'video' ? 'video' : 'image' } as StoryMedia;
     },
-    async adMedia(asset: LocalAsset) {
-      const raw = unwrap<any>((await client.post('/api/upload/ad-media', multipart(asset, 'file'))).data);
-      return resolveMediaUrl(raw.url) || '';
+    async adMedia(asset: LocalAsset, onProgress?: (progress: number) => void) {
+      const raw = await uploadMultipart('/api/upload/ad-media', asset, 'file', 180000, onProgress);
+      return uploadedUrl(raw, 'url', 'advertisement media');
     },
   },
 };

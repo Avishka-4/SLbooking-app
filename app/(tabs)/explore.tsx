@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ScrollView, RefreshControl, ActivityIndicator, Modal,
-  Animated, Dimensions, Pressable,
+  Animated, Dimensions, Pressable, Easing,
 } from 'react-native';
+import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +28,82 @@ const CATEGORY_GROUPS: Array<{ label: string; categories: ListingCategory[] }> =
   { label: 'Services', categories: ['rental', 'lifestyle'] },
   { label: 'Market', categories: ['business', 'land'] },
 ];
+const RATING_FILTERS = [5, 4, 3, 2, 1] as const;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+type MotionPressableProps = Omit<PressableProps, 'style'> & {
+  children: React.ReactNode;
+  pressedScale?: number;
+  style?: StyleProp<ViewStyle>;
+};
+
+function MotionPressable({
+  children,
+  pressedScale = 0.96,
+  style,
+  onPressIn,
+  onPressOut,
+  ...props
+}: MotionPressableProps) {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const animateTo = (value: number) => {
+    Animated.spring(scale, {
+      toValue: value,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 5,
+    }).start();
+  };
+
+  return (
+    <AnimatedPressable
+      {...props}
+      onPressIn={(event) => {
+        animateTo(pressedScale);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        animateTo(1);
+        onPressOut?.(event);
+      }}
+      style={[style, { transform: [{ scale }] }]}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+function AnimatedFeedItem({ children, index }: { children: React.ReactNode; index: number }) {
+  const entrance = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.timing(entrance, {
+      toValue: 1,
+      duration: 320,
+      delay: index < 8 ? index * 38 : 0,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entrance, index]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: entrance,
+        transform: [
+          { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
+          { scale: entrance.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
@@ -46,16 +123,67 @@ export default function ExploreScreen() {
   const [tempFilters, setTempFilters] = useState<FilterOptions>({});
   const [filterOpen, setFilterOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(SCREEN_H)).current;
+  const overlayAnim = useRef(new Animated.Value(0)).current;
+  const headerEntrance = useRef(new Animated.Value(0)).current;
+  const contentEntrance = useRef(new Animated.Value(0)).current;
+  const activeFilterCount = Object.values(filters).filter((value) => (
+    value !== undefined && value !== ''
+  )).length;
+
+  useEffect(() => {
+    const animation = Animated.stagger(80, [
+      Animated.timing(headerEntrance, {
+        toValue: 1,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentEntrance, {
+        toValue: 1,
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [contentEntrance, headerEntrance]);
 
   const openFilter = () => {
     setTempFilters(filters);
+    slideAnim.setValue(SCREEN_H);
+    overlayAnim.setValue(0);
     setFilterOpen(true);
     Haptics.selectionAsync();
-    Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, tension: 65, friction: 11 }).start();
+    requestAnimationFrame(() => {
+      Animated.parallel([
+        Animated.timing(overlayAnim, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 65,
+          friction: 11,
+        }),
+      ]).start();
+    });
   };
 
   const closeFilter = () => {
-    Animated.timing(slideAnim, { toValue: SCREEN_H, duration: 260, useNativeDriver: true }).start(() => setFilterOpen(false));
+    Animated.parallel([
+      Animated.timing(overlayAnim, { toValue: 0, duration: 190, useNativeDriver: true }),
+      Animated.timing(slideAnim, {
+        toValue: SCREEN_H,
+        duration: 260,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setFilterOpen(false);
+    });
   };
 
   const applyFilters = () => {
@@ -84,11 +212,41 @@ export default function ExploreScreen() {
   const loadListings = useCallback(async (pg = 1, append = false) => {
     if (pg === 1) setLoading(true); else setLoadingMore(true);
     try {
-      const res = await api.listings.getAll(buildParams(pg));
-      setListings(append ? (prev) => [...prev, ...res.data] : res.data);
-      setTotalCount(res.meta.total);
-      setHasMore(pg < res.meta.pages);
-      setPage(pg);
+      const minimumRating = filters.min_rating;
+      let serverPage = pg;
+      let serverPages = pg;
+      let serverTotal = 0;
+      const matches: Listing[] = [];
+
+      // Rating is not a server query parameter yet. Scan public result pages
+      // until this app page contains useful matches (or the result set ends),
+      // rather than incorrectly showing an empty first page while matches
+      // exist later.
+      do {
+        const requestFilters = { ...buildParams(serverPage) };
+        delete requestFilters.min_rating;
+        if (minimumRating) requestFilters.limit = 50;
+        const response = await api.listings.getAll(requestFilters);
+        serverPages = response.meta.pages;
+        serverTotal = response.meta.total;
+        matches.push(...(minimumRating
+          ? response.data.filter((listing) => (
+            listing.review_count > 0 && listing.avg_rating >= minimumRating
+          ))
+          : response.data));
+        serverPage += 1;
+      } while (minimumRating && matches.length < 20 && serverPage <= serverPages);
+
+      const lastScannedPage = serverPage - 1;
+      setListings((previous) => {
+        const combined = append ? [...previous, ...matches] : matches;
+        return combined.filter((listing, index, values) => (
+          values.findIndex((candidate) => candidate.id === listing.id) === index
+        ));
+      });
+      setTotalCount(serverTotal);
+      setHasMore(lastScannedPage < serverPages);
+      setPage(lastScannedPage);
     } catch { /* silent */ } finally {
       setLoading(false); setLoadingMore(false); setRefreshing(false);
     }
@@ -106,21 +264,34 @@ export default function ExploreScreen() {
     return result;
   }, [listings, ads]);
 
-  const onRefresh = () => { setRefreshing(true); loadListings(1); };
+  const onRefresh = () => {
+    Haptics.selectionAsync();
+    setRefreshing(true);
+    loadListings(1);
+  };
   const loadMore = () => { if (!loadingMore && hasMore) loadListings(page + 1, true); };
 
   const FilterChip = ({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) => (
-    <TouchableOpacity
+    <MotionPressable
       style={[styles.filterChip, active && styles.filterChipActive]}
       onPress={() => { Haptics.selectionAsync(); onPress(); }}
-      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      pressedScale={0.94}
     >
       <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
-    </TouchableOpacity>
+    </MotionPressable>
   );
 
   const ListHeader = () => (
-    <View>
+    <Animated.View
+      style={{
+        opacity: contentEntrance,
+        transform: [{
+          translateY: contentEntrance.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }),
+        }],
+      }}
+    >
       <View style={styles.searchArea}>
         <View style={{ flex: 1 }}>
           <SearchBar
@@ -132,10 +303,15 @@ export default function ExploreScreen() {
             autoFocus={false}
           />
         </View>
-        <TouchableOpacity style={styles.filterIconBtn} onPress={openFilter}>
+        <MotionPressable
+          style={styles.filterIconBtn}
+          onPress={openFilter}
+          accessibilityRole="button"
+          accessibilityLabel="Open listing filters"
+        >
           <Ionicons name="options-outline" size={22} color={Colors.primary} />
-          {Object.keys(filters).length > 0 && <View style={styles.filterBadge} />}
-        </TouchableOpacity>
+          {activeFilterCount > 0 && <View style={styles.filterBadge} />}
+        </MotionPressable>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catTabs}>
@@ -157,7 +333,7 @@ export default function ExploreScreen() {
         ))}
       </ScrollView>
 
-      {(district || Object.keys(filters).length > 0) && (
+      {(district || activeFilterCount > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.activeFilters}>
           {district && (
             <View style={styles.activeFilterChip}>
@@ -170,7 +346,9 @@ export default function ExploreScreen() {
           )}
           {Object.entries(filters).map(([k, v]) => v !== undefined && (
             <View key={k} style={styles.activeFilterChip}>
-              <Text style={styles.activeFilterText}>{String(v)}</Text>
+              <Text style={styles.activeFilterText}>
+                {k === 'min_rating' ? `${String(v)}+ stars` : String(v)}
+              </Text>
               <TouchableOpacity
                 onPress={() => setFilters((prev) => { const n = { ...prev }; delete n[k as keyof FilterOptions]; return n; })}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -185,25 +363,40 @@ export default function ExploreScreen() {
       {!loading && (
         <View style={styles.resultsRow}>
           <Text style={styles.resultsCount}>
-            {totalCount.toLocaleString()} {totalCount === 1 ? 'listing' : 'listings'} found
+            {filters.min_rating
+              ? `${listings.length.toLocaleString()}${hasMore ? '+' : ''} matching ${listings.length === 1 ? 'listing' : 'listings'}`
+              : `${totalCount.toLocaleString()} ${totalCount === 1 ? 'listing' : 'listings'} found`}
           </Text>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 
   return (
     <SafeAreaView style={styles.safe}>
       {/* Header */}
-      <View style={styles.header}>
+      <Animated.View
+        style={[
+          styles.header,
+          {
+            opacity: headerEntrance,
+            transform: [{
+              translateY: headerEntrance.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }),
+            }],
+          },
+        ]}
+      >
         <Text style={styles.headerTitle}>Explore</Text>
-        <TouchableOpacity
+        <MotionPressable
           onPress={() => { Haptics.selectionAsync(); router.push('/create-listing' as any); }}
           style={styles.addBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Create a listing"
+          pressedScale={0.9}
         >
           <Ionicons name="add" size={20} color="#fff" />
-        </TouchableOpacity>
-      </View>
+        </MotionPressable>
+      </Animated.View>
 
       {loading ? (
         <View>
@@ -219,7 +412,9 @@ export default function ExploreScreen() {
           keyExtractor={(item, index) => `${item.kind}-${item.value.id}-${index}`}
           renderItem={({ item, index }) => (
             <View style={[styles.col, index % 2 === 0 ? { paddingRight: 6 } : { paddingLeft: 6 }]}>
-              {item.kind === 'listing' ? <ListingCard listing={item.value} /> : <SponsoredAdCard ad={item.value} />}
+              <AnimatedFeedItem index={index}>
+                {item.kind === 'listing' ? <ListingCard listing={item.value} /> : <SponsoredAdCard ad={item.value} />}
+              </AnimatedFeedItem>
             </View>
           )}
           ListHeaderComponent={<ListHeader />}
@@ -243,7 +438,9 @@ export default function ExploreScreen() {
 
       {/* Filter Modal */}
       <Modal visible={filterOpen} transparent animationType="none" onRequestClose={closeFilter}>
-        <Pressable style={styles.overlay} onPress={closeFilter} />
+        <Animated.View style={[styles.overlay, { opacity: overlayAnim }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeFilter} accessibilityLabel="Close filters" />
+        </Animated.View>
         <Animated.View style={[styles.filterSheet, { transform: [{ translateY: slideAnim }], paddingBottom: insets.bottom + 16 }]}>
           {/* Handle */}
           <View style={styles.sheetHandle} />
@@ -265,6 +462,32 @@ export default function ExploreScreen() {
                 ))}
               </View>
             </ScrollView>
+
+            <Text style={styles.filterLabel}>Minimum Rating</Text>
+            <View style={styles.chipGrid}>
+              <FilterChip
+                label="Any rating"
+                active={!tempFilters.min_rating}
+                onPress={() => setTempFilters((current) => {
+                  const next = { ...current };
+                  delete next.min_rating;
+                  return next;
+                })}
+              />
+              {RATING_FILTERS.map((rating) => (
+                <FilterChip
+                  key={rating}
+                  label={rating === 5 ? '5 stars' : `${rating}+ stars`}
+                  active={tempFilters.min_rating === rating}
+                  onPress={() => setTempFilters((current) => {
+                    const next = { ...current };
+                    if (current.min_rating === rating) delete next.min_rating;
+                    else next.min_rating = rating;
+                    return next;
+                  })}
+                />
+              ))}
+            </View>
 
             {(activeCategory === 'rental' || !activeCategory) && (
               <>

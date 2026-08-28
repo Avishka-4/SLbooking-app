@@ -3,30 +3,38 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, FontSize, FontWeight, Spacing } from '../lib/theme';
+import { resolveMediaUrl } from '../lib/config';
 import type { Message } from '../lib/types';
 import { format } from 'date-fns';
 
 interface MessageBubbleProps {
   message: Message;
   isMine: boolean;
+  fallbackAvatar?: string | null;
+  fallbackName?: string | null;
 }
 
-export function MessageBubble({ message, isMine }: MessageBubbleProps) {
+export function MessageBubble({ message, isMine, fallbackAvatar, fallbackName }: MessageBubbleProps) {
   const time = format(new Date(message.created_at), 'HH:mm');
+  const senderName = message.sender_name || fallbackName || 'User';
+  const senderAvatar = resolveMediaUrl(message.sender_avatar)
+    || resolveMediaUrl(fallbackAvatar)
+    || `https://ui-avatars.com/api/?name=${encodeURIComponent(senderName)}&background=10b981&color=fff`;
+  const attachmentUrl = resolveMediaUrl(message.attachment_url);
 
   return (
     <View style={[styles.wrapper, isMine && styles.wrapperMine]}>
       {!isMine && (
         <Image
-          source={{ uri: message.sender_avatar || 'https://via.placeholder.com/32' }}
+          source={{ uri: senderAvatar }}
           style={styles.avatar}
           contentFit="cover"
         />
       )}
       <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
-        {message.attachment_url && (
+        {attachmentUrl && (
           <Image
-            source={{ uri: message.attachment_url }}
+            source={{ uri: attachmentUrl }}
             style={styles.attachment}
             contentFit="cover"
           />

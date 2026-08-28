@@ -1,14 +1,51 @@
+import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router';
-import { View, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Shadow } from '../../src/lib/theme';
 
 function TabIcon({ name, focused }: { name: keyof typeof Ionicons.glyphMap; focused: boolean }) {
+  const focusProgress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(focusProgress, {
+      toValue: focused ? 1 : 0,
+      tension: 210,
+      friction: 15,
+      useNativeDriver: true,
+    }).start();
+  }, [focusProgress, focused]);
+
   return (
-    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+    <Animated.View
+      style={[
+        styles.iconWrap,
+        focused && styles.iconWrapActive,
+        {
+          opacity: focusProgress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.86, 1],
+          }),
+          transform: [
+            {
+              scale: focusProgress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 1.08],
+              }),
+            },
+            {
+              translateY: focusProgress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, -2],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
       <Ionicons name={name} size={21} color={focused ? Colors.text.inverse : Colors.tabInactive} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -26,7 +63,9 @@ export default function TabLayout() {
         tabBarActiveTintColor: Colors.tabActive,
         tabBarInactiveTintColor: Colors.tabInactive,
         sceneStyle: {
-          paddingBottom: tabHeight + tabBottom + 8,
+          // The tab screens already protect their scroll content. Padding the
+          // whole scene here created a permanent blank strip above the bar.
+          backgroundColor: Colors.background,
         },
         tabBarLabelStyle: {
           fontSize: 10,

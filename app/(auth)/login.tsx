@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  KeyboardAvoidingView, Platform, Animated, Dimensions,
+  KeyboardAvoidingView, Platform, Animated, ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,10 +16,11 @@ import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -63,13 +64,27 @@ export default function LoginScreen() {
     }
   };
 
-  const handleGoogleLogin = () => {
+  const handleGoogleLogin = async () => {
+    if (loading || googleLoading) return;
     Haptics.selectionAsync();
-    Toast.show({
-      type: 'info',
-      text1: 'Google sign-in is being prepared',
-      text2: 'It will be enabled after secure mobile deep-link support is released.',
-    });
+    setGoogleLoading(true);
+    try {
+      const signedIn = await loginWithGoogle();
+      if (!signedIn) return;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Toast.show({ type: 'success', text1: 'Signed in with Google' });
+      router.replace('/(tabs)');
+    } catch (err: any) {
+      if (err?.code === 'ACCESS_DENIED') return;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Toast.show({
+        type: 'error',
+        text1: 'Google sign-in failed',
+        text2: err?.message || 'Please try again.',
+      });
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   return (
@@ -156,15 +171,21 @@ export default function LoginScreen() {
               {/* Google Login */}
               <View style={styles.socialRow}>
                 <TouchableOpacity
-                  style={[styles.socialBtn, Shadow.sm]}
+                  style={[styles.socialBtn, Shadow.sm, (loading || googleLoading) && styles.socialBtnDisabled]}
                   onPress={handleGoogleLogin}
+                  disabled={loading || googleLoading}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="logo-google" size={18} color="#EA4335" />
-                  <Text style={styles.socialBtnText}>Google</Text>
+                  {googleLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <>
+                      <Ionicons name="logo-google" size={18} color="#EA4335" />
+                      <Text style={styles.socialBtnText}>Google</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
-              <Text style={styles.oauthNote}>Secure mobile callbacks are required before Google sign-in can open.</Text>
 
               {/* Continue as Guest Button */}
               <TouchableOpacity
@@ -291,7 +312,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: Colors.text.primary,
   },
-  oauthNote: { fontSize: FontSize.xs, color: Colors.text.tertiary, textAlign: 'center', marginBottom: Spacing.sm },
+  socialBtnDisabled: { opacity: 0.65 },
 
   guestBtn: {
     flexDirection: 'row',

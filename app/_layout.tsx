@@ -16,6 +16,7 @@ export default function RootLayout() {
             <StatusBar style="dark" backgroundColor={Colors.background} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+              <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen
                 name="listing/[id]"
@@ -83,7 +84,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="stories/create"
-                options={{ headerShown: true, headerTitle: 'Share Story', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
+                options={{ headerShown: true, headerTitle: 'Post Blog', headerTintColor: Colors.text.primary, headerStyle: { backgroundColor: Colors.surface } }}
               />
               <Stack.Screen
                 name="ad-pricing"

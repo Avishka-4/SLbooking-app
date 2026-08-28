@@ -48,7 +48,8 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
   {
     title: 'Community',
     items: [
-      { icon: 'newspaper-outline', label: 'Community Stories', sub: 'Browse without signing in', route: '/stories/index' },
+      { icon: 'newspaper-outline', label: 'Community Stories', sub: 'Browse without signing in', route: '/stories' },
+      { icon: 'create-outline', label: 'Post a Blog', sub: 'Share images, videos and experiences', route: '/stories/create', requiresAuth: true },
       { icon: 'help-circle-outline', label: 'FAQs', route: '/faqs' },
       { icon: 'headset-outline', label: 'Support', route: '/support' },
       { icon: 'shield-checkmark-outline', label: 'Privacy & Legal', route: '/legal/privacy' },
@@ -134,7 +135,13 @@ export default function ProfileScreen() {
           <View style={styles.headerContent}>
             <View style={styles.avatarSection}>
               <View style={styles.avatarWrap}>
-                <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
+                <Image
+                  source={{ uri: avatarUrl }}
+                  style={styles.avatar}
+                  contentFit="cover"
+                  recyclingKey={avatarUrl}
+                  transition={160}
+                />
                 {user && (
                   <TouchableOpacity
                     style={styles.editAvatarBtn}

@@ -22,13 +22,29 @@ export default function HostedByMeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const openCreateListing = useCallback(() => {
+    router.push('/create-listing');
+  }, []);
+
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setListings([]);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const res = await api.listings.getMine(user.id);
-      setListings(res.data);
-    } catch {
-      // silent
+      // Keep an app-side ownership check as well as the API user_id filter. A
+      // public listing response must never make another host's post appear in
+      // this private management screen.
+      setListings(res.data.filter((listing) => listing.user_id === user.id));
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Could not load your listings',
+        text2: error?.message || 'Pull down to try again.',
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -122,19 +138,30 @@ export default function HostedByMeScreen() {
             title="No listings yet"
             description="Create your first listing and start earning"
             actionLabel="Create Listing"
-            onAction={() => router.push('/create-listing/rental')}
+            onAction={openCreateListing}
           />
         }
         ListHeaderComponent={
-          listings.length > 0 ? (
-            <View style={styles.header}>
-              <Text style={styles.count}>{listings.length} listing{listings.length !== 1 ? 's' : ''}</Text>
-              <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/create-listing/rental')}>
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.addText}>Add New</Text>
-              </TouchableOpacity>
+          <View style={[styles.createCard, Shadow.sm]}>
+            <View style={styles.createCopy}>
+              <Text style={styles.createTitle}>Your listings</Text>
+              <Text style={styles.count}>
+                {listings.length > 0
+                  ? `${listings.length} hosted listing${listings.length !== 1 ? 's' : ''}`
+                  : 'Post in Rentals, Lifestyle, Businesses or Lands'}
+              </Text>
             </View>
-          ) : null
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={openCreateListing}
+              activeOpacity={0.82}
+              accessibilityRole="button"
+              accessibilityLabel="Create a new listing"
+            >
+              <Ionicons name="add-circle" size={20} color="#fff" />
+              <Text style={styles.addText}>Create Listing</Text>
+            </TouchableOpacity>
+          </View>
         }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={Colors.primary} />}
         contentContainerStyle={styles.content}
@@ -147,12 +174,22 @@ export default function HostedByMeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   content: { padding: Spacing.base, gap: Spacing.sm, paddingBottom: 80 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
+  createCard: {
+    backgroundColor: Colors.surface,
+    borderColor: Colors.primaryLighter,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.base,
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  createCopy: { gap: 3 },
+  createTitle: { fontSize: FontSize.lg, color: Colors.text.primary, fontWeight: FontWeight.bold },
   count: { fontSize: FontSize.sm, color: Colors.text.secondary, fontWeight: FontWeight.medium },
   addBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.full, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: Radius.md, paddingHorizontal: 14, paddingVertical: 11,
   },
   addText: { fontSize: FontSize.sm, color: '#fff', fontWeight: FontWeight.semibold },
   item: {
