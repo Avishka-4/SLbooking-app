@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   ScrollView, RefreshControl, ActivityIndicator, Modal,
-  Animated, Dimensions, Pressable, Easing,
+  Animated, Dimensions, Pressable, Easing, TextInput,
 } from 'react-native';
 import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -18,17 +18,71 @@ import { Button } from '../../src/components/ui/Button';
 import { SponsoredAdCard } from '../../src/components/SponsoredAdCard';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Listing, ListingCategory, FilterOptions, SponsoredAd } from '../../src/lib/types';
+import { isSupportedCategory } from '../../src/lib/config';
 import {
-  CATEGORY_LABELS, SL_DISTRICTS, PROPERTY_TYPES,
+  CATEGORY_LABELS, SL_DISTRICTS, REPAIR_SERVICE_TYPES, getRepairServiceLabel,
   LAND_TYPES, LIFESTYLE_SERVICES, BUSINESS_TYPES,
 } from '../../src/lib/constants';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 const CATEGORY_GROUPS: Array<{ label: string; categories: ListingCategory[] }> = [
-  { label: 'Services', categories: ['rental', 'lifestyle'] },
+  { label: 'Services', categories: ['repair', 'lifestyle'] },
   { label: 'Market', categories: ['business', 'land'] },
 ];
 const RATING_FILTERS = [5, 4, 3, 2, 1] as const;
+const CLIENT_FILTER_KEYS: Array<keyof FilterOptions> = [
+  'min_rating', 'service_type', 'land_type', 'business_type', 'min_price', 'max_price', 'tag',
+];
+const CATEGORY_FILTER_KEYS: Array<keyof FilterOptions> = [
+  'service_type', 'land_type', 'business_type', 'min_price', 'max_price', 'tag',
+];
+
+function hasFilterValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '';
+}
+
+function hasClientFilters(filters: FilterOptions): boolean {
+  return CLIENT_FILTER_KEYS.some((key) => hasFilterValue(filters[key]));
+}
+
+function matchesClientFilters(listing: Listing, filters: FilterOptions): boolean {
+  if (filters.min_rating && (listing.review_count === 0 || listing.avg_rating < filters.min_rating)) return false;
+
+  if (filters.service_type) {
+    const serviceType = listing.category === 'repair'
+      ? listing.repair?.service_type
+      : listing.category === 'lifestyle'
+        ? listing.lifestyle?.service_type
+        : undefined;
+    if (serviceType !== filters.service_type) return false;
+  }
+  if (filters.land_type && listing.land?.land_type !== filters.land_type) return false;
+  if (filters.business_type && listing.business?.business_type !== filters.business_type) return false;
+
+  const price = Number(listing.price ?? 0);
+  if (filters.min_price !== undefined && price < filters.min_price) return false;
+  if (filters.max_price !== undefined && filters.max_price > 0 && price > filters.max_price) return false;
+
+  const tag = filters.tag?.trim().toLowerCase();
+  if (tag) {
+    const searchable = [listing.title, listing.description, listing.repair?.tagline]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!searchable.includes(tag)) return false;
+  }
+
+  return true;
+}
+
+function formatFilterValue(key: string, value: unknown): string {
+  if (key === 'min_rating') return `${String(value)}+ stars`;
+  if (key === 'service_type') return getRepairServiceLabel(String(value));
+  if (key === 'min_price') return `From LKR ${Number(value).toLocaleString()}`;
+  if (key === 'max_price') return `Up to LKR ${Number(value).toLocaleString()}`;
+  if (key === 'tag') return `Keyword: ${String(value)}`;
+  return String(value);
+}
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -108,6 +162,7 @@ function AnimatedFeedItem({ children, index }: { children: React.ReactNode; inde
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ category?: string; district?: string; featured?: string }>();
+  const routeCategory = isSupportedCategory(params.category) ? params.category : '';
   const [listings, setListings] = useState<Listing[]>([]);
   const [ads, setAds] = useState<SponsoredAd[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,7 +172,7 @@ export default function ExploreScreen() {
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string>(params.category || '');
+  const [activeCategory, setActiveCategory] = useState<ListingCategory | ''>(routeCategory);
   const [district, setDistrict] = useState(params.district || '');
   const [filters, setFilters] = useState<FilterOptions>({});
   const [tempFilters, setTempFilters] = useState<FilterOptions>({});
@@ -127,8 +182,12 @@ export default function ExploreScreen() {
   const headerEntrance = useRef(new Animated.Value(0)).current;
   const contentEntrance = useRef(new Animated.Value(0)).current;
   const activeFilterCount = Object.values(filters).filter((value) => (
-    value !== undefined && value !== ''
+    hasFilterValue(value)
   )).length;
+
+  useEffect(() => {
+    setActiveCategory(isSupportedCategory(params.category) ? params.category : '');
+  }, [params.category]);
 
   useEffect(() => {
     const animation = Animated.stagger(80, [
@@ -187,7 +246,12 @@ export default function ExploreScreen() {
   };
 
   const applyFilters = () => {
-    setFilters(tempFilters);
+    const nextFilters = { ...tempFilters };
+    const keyword = nextFilters.tag?.trim();
+    if (keyword) nextFilters.tag = keyword;
+    else delete nextFilters.tag;
+    setTempFilters(nextFilters);
+    setFilters(nextFilters);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     closeFilter();
   };
@@ -199,8 +263,33 @@ export default function ExploreScreen() {
     closeFilter();
   };
 
+  const selectCategory = (category: ListingCategory | '') => {
+    const nextCategory = activeCategory === category ? '' : category;
+    const clearCategoryFilters = (current: FilterOptions) => {
+      const next = { ...current };
+      CATEGORY_FILTER_KEYS.forEach((key) => delete next[key]);
+      return next;
+    };
+    setActiveCategory(nextCategory);
+    setFilters(clearCategoryFilters);
+    setTempFilters(clearCategoryFilters);
+  };
+
+  const updateTempPrice = (key: 'min_price' | 'max_price', rawValue: string) => {
+    const normalized = rawValue.replace(/\D/g, '');
+    setTempFilters((current) => {
+      const next = { ...current };
+      if (!normalized) delete next[key];
+      else {
+        const value = Number(normalized);
+        if (Number.isFinite(value)) next[key] = value;
+      }
+      return next;
+    });
+  };
+
   const buildParams = useCallback((pg = 1): FilterOptions => ({
-    ...(activeCategory && { category: activeCategory as ListingCategory }),
+    ...(activeCategory && { category: activeCategory }),
     ...(district && { district }),
     ...(search && { q: search }),
     ...(params.featured === 'true' && { featured: true }),
@@ -212,30 +301,26 @@ export default function ExploreScreen() {
   const loadListings = useCallback(async (pg = 1, append = false) => {
     if (pg === 1) setLoading(true); else setLoadingMore(true);
     try {
-      const minimumRating = filters.min_rating;
+      const clientFiltering = hasClientFilters(filters);
+      const shouldScanPages = clientFiltering || !activeCategory;
       let serverPage = pg;
       let serverPages = pg;
       let serverTotal = 0;
       const matches: Listing[] = [];
 
-      // Rating is not a server query parameter yet. Scan public result pages
-      // until this app page contains useful matches (or the result set ends),
-      // rather than incorrectly showing an empty first page while matches
-      // exist later.
+      // The public website API only filters common listing fields. Scan pages
+      // locally for category-specific Repair/Lifestyle/Market filters (and
+      // skip legacy Rental rows in the unscoped "All" feed).
       do {
         const requestFilters = { ...buildParams(serverPage) };
-        delete requestFilters.min_rating;
-        if (minimumRating) requestFilters.limit = 50;
+        CLIENT_FILTER_KEYS.forEach((key) => delete requestFilters[key]);
+        if (shouldScanPages) requestFilters.limit = 50;
         const response = await api.listings.getAll(requestFilters);
         serverPages = response.meta.pages;
         serverTotal = response.meta.total;
-        matches.push(...(minimumRating
-          ? response.data.filter((listing) => (
-            listing.review_count > 0 && listing.avg_rating >= minimumRating
-          ))
-          : response.data));
+        matches.push(...response.data.filter((listing) => matchesClientFilters(listing, filters)));
         serverPage += 1;
-      } while (minimumRating && matches.length < 20 && serverPage <= serverPages);
+      } while (shouldScanPages && matches.length < 20 && serverPage <= serverPages);
 
       const lastScannedPage = serverPage - 1;
       setListings((previous) => {
@@ -250,7 +335,7 @@ export default function ExploreScreen() {
     } catch { /* silent */ } finally {
       setLoading(false); setLoadingMore(false); setRefreshing(false);
     }
-  }, [buildParams]);
+  }, [activeCategory, buildParams, filters]);
 
   useEffect(() => { loadListings(1); }, [activeCategory, district, search, filters]);
   useEffect(() => { api.ads.getAll().then(setAds).catch(() => setAds([])); }, []);
@@ -315,7 +400,7 @@ export default function ExploreScreen() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catTabs}>
-        <FilterChip label="All" active={!activeCategory} onPress={() => setActiveCategory('')} />
+        <FilterChip label="All" active={!activeCategory} onPress={() => selectCategory('')} />
         {CATEGORY_GROUPS.map((group) => (
           <React.Fragment key={group.label}>
             <View style={styles.categoryFamily}>
@@ -326,7 +411,7 @@ export default function ExploreScreen() {
                 key={category}
                 label={CATEGORY_LABELS[category] || category}
                 active={activeCategory === category}
-                onPress={() => setActiveCategory(activeCategory === category ? '' : category)}
+                onPress={() => selectCategory(category)}
               />
             ))}
           </React.Fragment>
@@ -347,7 +432,7 @@ export default function ExploreScreen() {
           {Object.entries(filters).map(([k, v]) => v !== undefined && (
             <View key={k} style={styles.activeFilterChip}>
               <Text style={styles.activeFilterText}>
-                {k === 'min_rating' ? `${String(v)}+ stars` : String(v)}
+                {formatFilterValue(k, v)}
               </Text>
               <TouchableOpacity
                 onPress={() => setFilters((prev) => { const n = { ...prev }; delete n[k as keyof FilterOptions]; return n; })}
@@ -363,9 +448,11 @@ export default function ExploreScreen() {
       {!loading && (
         <View style={styles.resultsRow}>
           <Text style={styles.resultsCount}>
-            {filters.min_rating
+            {hasClientFilters(filters)
               ? `${listings.length.toLocaleString()}${hasMore ? '+' : ''} matching ${listings.length === 1 ? 'listing' : 'listings'}`
-              : `${totalCount.toLocaleString()} ${totalCount === 1 ? 'listing' : 'listings'} found`}
+              : !activeCategory
+                ? `${listings.length.toLocaleString()}${hasMore ? '+' : ''} visible ${listings.length === 1 ? 'listing' : 'listings'}`
+                : `${totalCount.toLocaleString()} ${totalCount === 1 ? 'listing' : 'listings'} found`}
           </Text>
         </View>
       )}
@@ -452,7 +539,7 @@ export default function ExploreScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
+          <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={styles.filterLabel}>District</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', gap: 8, paddingRight: 16 }}>
@@ -489,21 +576,55 @@ export default function ExploreScreen() {
               ))}
             </View>
 
-            {(activeCategory === 'rental' || !activeCategory) && (
+            {activeCategory === 'repair' && (
               <>
-                <Text style={styles.filterLabel}>Property Type</Text>
+                <Text style={styles.filterLabel}>Type of Repair Service</Text>
                 <View style={styles.chipGrid}>
-                  {PROPERTY_TYPES.map((t) => (
-                    <FilterChip key={t} label={t}
-                      active={tempFilters.property_type === t}
-                      onPress={() => setTempFilters((p) => ({ ...p, property_type: p.property_type === t ? undefined : t }))}
+                  {REPAIR_SERVICE_TYPES.map((service) => (
+                    <FilterChip key={service.value} label={service.label}
+                      active={tempFilters.service_type === service.value}
+                      onPress={() => setTempFilters((current) => ({
+                        ...current,
+                        service_type: current.service_type === service.value ? undefined : service.value,
+                      }))}
                     />
                   ))}
+                </View>
+
+                <Text style={styles.filterLabel}>Search by Keyword</Text>
+                <TextInput
+                  style={styles.filterInput}
+                  value={tempFilters.tag || ''}
+                  onChangeText={(tag) => setTempFilters((current) => ({ ...current, tag: tag || undefined }))}
+                  placeholder="e.g., fast, 24-hour, certified..."
+                  placeholderTextColor={Colors.text.tertiary}
+                  returnKeyType="done"
+                />
+
+                <Text style={styles.filterLabel}>Price Range (LKR)</Text>
+                <View style={styles.priceRange}>
+                  <TextInput
+                    style={[styles.filterInput, styles.priceInput]}
+                    value={tempFilters.min_price === undefined ? '' : String(tempFilters.min_price)}
+                    onChangeText={(value) => updateTempPrice('min_price', value)}
+                    placeholder="Min"
+                    placeholderTextColor={Colors.text.tertiary}
+                    keyboardType="numeric"
+                  />
+                  <Text style={styles.priceSeparator}>to</Text>
+                  <TextInput
+                    style={[styles.filterInput, styles.priceInput]}
+                    value={tempFilters.max_price === undefined ? '' : String(tempFilters.max_price)}
+                    onChangeText={(value) => updateTempPrice('max_price', value)}
+                    placeholder="Max"
+                    placeholderTextColor={Colors.text.tertiary}
+                    keyboardType="numeric"
+                  />
                 </View>
               </>
             )}
 
-            {(activeCategory === 'land' || !activeCategory) && (
+            {activeCategory === 'land' && (
               <>
                 <Text style={styles.filterLabel}>Land Type</Text>
                 <View style={styles.chipGrid}>
@@ -517,7 +638,7 @@ export default function ExploreScreen() {
               </>
             )}
 
-            {(activeCategory === 'lifestyle' || !activeCategory) && (
+            {activeCategory === 'lifestyle' && (
               <>
                 <Text style={styles.filterLabel}>Service Type</Text>
                 <View style={styles.chipGrid}>
@@ -531,7 +652,7 @@ export default function ExploreScreen() {
               </>
             )}
 
-            {(activeCategory === 'business' || !activeCategory) && (
+            {activeCategory === 'business' && (
               <>
                 <Text style={styles.filterLabel}>Business Type</Text>
                 <View style={styles.chipGrid}>
@@ -637,5 +758,13 @@ const styles = StyleSheet.create({
   sheetScroll: { paddingHorizontal: Spacing.base, maxHeight: SCREEN_H * 0.55 },
   filterLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text.primary, marginBottom: 8, marginTop: 12 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  filterInput: {
+    minHeight: 46, paddingHorizontal: 13, paddingVertical: 10,
+    borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md,
+    backgroundColor: Colors.surface, color: Colors.text.primary, fontSize: FontSize.sm,
+  },
+  priceRange: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  priceInput: { flex: 1 },
+  priceSeparator: { color: Colors.text.tertiary, fontSize: FontSize.sm },
   applyRow: { paddingHorizontal: Spacing.base, paddingTop: 12 },
 });

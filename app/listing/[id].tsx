@@ -19,7 +19,7 @@ import { Button } from '../../src/components/ui/Button';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Listing, Review } from '../../src/lib/types';
-import { CATEGORY_LABELS } from '../../src/lib/constants';
+import { CATEGORY_LABELS, getRepairServiceLabel } from '../../src/lib/constants';
 import { googleMapsSearchUrl } from '../../src/lib/config';
 import { formatDistanceToNow, format } from 'date-fns';
 
@@ -104,7 +104,8 @@ export default function ListingDetailScreen() {
   const images = listing.images || [];
   const rawPriceUnit = listing.price_unit?.trim() || '';
   const priceUnit = rawPriceUnit ? `/${rawPriceUnit.replace(/^per\s+/i, '')}` : '';
-  const contactPhone = listing.host_phone || listing.contact_phone;
+  const contactPhone = listing.repair?.contact_phone || listing.contact_phone || listing.host_phone;
+  const contactEmail = listing.repair?.contact_email || listing.contact_email || listing.host_email;
   const canMessage = Boolean(listing.user_id)
     && !listing.created_by_admin
     && user?.id !== listing.user_id;
@@ -276,8 +277,8 @@ export default function ListingDetailScreen() {
                   <Ionicons name="call-outline" size={25} color={Colors.text.primary} />
                 </TouchableOpacity>
               )}
-              {!!listing.host_email && (
-                <TouchableOpacity style={styles.postActionButton} onPress={() => Linking.openURL(`mailto:${listing.host_email}`)} accessibilityLabel="Email owner">
+              {!!contactEmail && (
+                <TouchableOpacity style={styles.postActionButton} onPress={() => Linking.openURL(`mailto:${contactEmail}`)} accessibilityLabel="Email owner">
                   <Ionicons name="mail-outline" size={26} color={Colors.text.primary} />
                 </TouchableOpacity>
               )}
@@ -307,6 +308,7 @@ export default function ListingDetailScreen() {
           </View>
 
           <Text style={styles.title}>{listing.title}</Text>
+          {!!listing.repair?.tagline && <Text style={styles.tagline}>{listing.repair.tagline}</Text>}
 
           {/* Price */}
           <View style={styles.priceRow}>
@@ -359,16 +361,13 @@ export default function ListingDetailScreen() {
           </View>
 
           {/* Category-specific specs */}
-          {listing.rental && (
+          {listing.repair && (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Property Details</Text>
+              <Text style={styles.cardTitle}>Repair Service Details</Text>
               <View style={styles.specsGrid}>
-                {renderSpec('business-outline', 'Type', listing.rental.property_type)}
-                {renderSpec('bed-outline', 'Bedrooms', listing.rental.bedrooms)}
-                {renderSpec('water-outline', 'Bathrooms', listing.rental.bathrooms)}
-                {renderSpec('resize-outline', 'Area', listing.rental.area_sqft == null ? null : `${listing.rental.area_sqft} sq ft`)}
-                {renderSpec('checkmark-circle-outline', 'Furnished', listing.rental.furnished)}
-                {renderSpec('car-outline', 'Parking', listing.rental.parking)}
+                {renderSpec('construct-outline', 'Service Type', getRepairServiceLabel(listing.repair.service_type))}
+                {renderSpec('call-outline', 'Contact Phone', listing.repair.contact_phone)}
+                {renderSpec('mail-outline', 'Contact Email', listing.repair.contact_email)}
               </View>
             </View>
           )}
@@ -415,7 +414,7 @@ export default function ListingDetailScreen() {
           )}
 
           {/* Host Card */}
-          {(listing.host_name || contactPhone || listing.host_email || listing.host_avatar) && (
+          {(listing.host_name || contactPhone || contactEmail || listing.host_avatar) && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Host details</Text>
               <TouchableOpacity style={styles.ownerRow} disabled={!listing.user_id} onPress={() => listing.user_id && router.push(`/user/${listing.user_id}` as any)} activeOpacity={listing.user_id ? 0.75 : 1}>
@@ -427,13 +426,13 @@ export default function ListingDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.ownerName}>{listing.host_name || 'SLbooking Host'}</Text>
                   {!!contactPhone && <Text style={styles.ownerJoined}>{contactPhone}</Text>}
-                  {!!listing.host_email && <Text style={styles.ownerEmail}>{listing.host_email}</Text>}
+                  {!!contactEmail && <Text style={styles.ownerEmail}>{contactEmail}</Text>}
                 </View>
                 {!!listing.user_id && <Ionicons name="chevron-forward" size={18} color={Colors.text.tertiary} />}
               </TouchableOpacity>
               <View style={styles.contactRow}>
                 {!!contactPhone && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`)}><Ionicons name="call-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Call</Text></TouchableOpacity>}
-                {!!listing.host_email && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`mailto:${listing.host_email}`)}><Ionicons name="mail-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Email</Text></TouchableOpacity>}
+                {!!contactEmail && <TouchableOpacity style={styles.contactPill} onPress={() => Linking.openURL(`mailto:${contactEmail}`)}><Ionicons name="mail-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Email</Text></TouchableOpacity>}
                 {canMessage && <TouchableOpacity style={styles.contactPill} onPress={handleContact}><Ionicons name="chatbubble-outline" size={17} color={Colors.primary} /><Text style={styles.contactPillText}>Message</Text></TouchableOpacity>}
               </View>
             </View>
@@ -530,14 +529,14 @@ export default function ListingDetailScreen() {
                 color={liked ? Colors.destructive : Colors.text.secondary}
               />
             </TouchableOpacity>
-            {(canMessage || contactPhone || listing.host_email) && (
+            {(canMessage || contactPhone || contactEmail) && (
               <Button
                 title={canMessage ? 'Message Owner' : contactPhone ? 'Call Owner' : 'Email Owner'}
                 onPress={canMessage
                   ? handleContact
                   : contactPhone
                     ? () => Linking.openURL(`tel:${contactPhone.replace(/\s+/g, '')}`)
-                    : () => Linking.openURL(`mailto:${listing.host_email}`)}
+                    : () => Linking.openURL(`mailto:${contactEmail}`)}
                 icon={<Ionicons name={canMessage ? 'chatbubble-outline' : contactPhone ? 'call-outline' : 'mail-outline'} size={18} color="#fff" />}
                 style={styles.contactBtn}
                 fullWidth
@@ -627,6 +626,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   titleLeft: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, color: Colors.text.primary, lineHeight: 30 },
+  tagline: { fontSize: FontSize.base, color: Colors.text.secondary, lineHeight: 22, fontStyle: 'italic' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   priceBadge: { borderRadius: Radius.md, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   price: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, color: '#fff' },

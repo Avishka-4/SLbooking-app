@@ -253,10 +253,6 @@ export const api = {
       if (filters.q) params.q = filters.q;
       if (filters.user_id) params.user_id = filters.user_id;
       if (filters.featured != null) params.featured = filters.featured;
-      for (const key of ['property_type', 'bedrooms', 'furnished', 'land_type', 'service_type', 'business_type', 'min_price', 'max_price'] as const) {
-        const value = filters[key];
-        if (value !== undefined && value !== '') params[key] = value as any;
-      }
       const { data } = await client.get('/api/listings', { params });
       const rawData = Array.isArray(data?.data) ? data.data : asArray(data);
       const listings = rawData

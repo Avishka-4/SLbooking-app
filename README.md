@@ -1,6 +1,6 @@
 # SLbooking mobile app
 
-The Expo/React Native client for the public-user side of SLbooking. It supports Rentals, Lifestyle, Businesses and Lands and communicates only with the deployed Next.js API at `https://www.slbooking.lk`.
+The Expo/React Native client for the public-user side of SLbooking. It supports Repair Services, Lifestyle, Businesses and Lands and communicates only with the deployed Next.js API at `https://www.slbooking.lk`.
 
 The app does not connect directly to Supabase, AWS, SMTP, OAuth providers or any administrator API. Authentication uses the platform cookie store for the HTTP-only `slb_access` and `slb_refresh` cookies. Administrator accounts are rejected and redirected to the website portal.
 

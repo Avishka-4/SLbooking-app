@@ -10,7 +10,7 @@ import { CATEGORY_LABELS, type SupportedCategory } from '../../src/lib/config';
 import { Colors, FontSize, FontWeight, Radius, Shadow, Spacing } from '../../src/lib/theme';
 
 const VISUALS: Record<SupportedCategory, { icon: keyof typeof Ionicons.glyphMap; colors: [string, string]; copy: string }> = {
-  rental: { icon: 'home-outline', colors: ['#1F7A5A', '#165B46'], copy: 'Homes, rooms, villas and commercial spaces' },
+  repair: { icon: 'construct-outline', colors: ['#1F7A5A', '#165B46'], copy: 'Plumbing, electrical, AC, appliances and more' },
   lifestyle: { icon: 'sparkles-outline', colors: ['#2E8B68', '#1F6B50'], copy: 'Photography, events, wellness and home services' },
   business: { icon: 'briefcase-outline', colors: ['#35745E', '#245743'], copy: 'Businesses, franchises and commercial opportunities' },
   land: { icon: 'map-outline', colors: ['#5B7F4A', '#42623A'], copy: 'Residential, agricultural and commercial lands' },
@@ -21,7 +21,7 @@ const CATEGORY_GROUPS: Array<{
   subtitle: string;
   categories: SupportedCategory[];
 }> = [
-  { title: 'Services', subtitle: 'Rentals and lifestyle services', categories: ['rental', 'lifestyle'] },
+  { title: 'Services', subtitle: 'Repair and lifestyle services', categories: ['repair', 'lifestyle'] },
   { title: 'Market', subtitle: 'Businesses and lands', categories: ['business', 'land'] },
 ];
 

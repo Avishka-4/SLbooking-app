@@ -12,7 +12,7 @@ const CATEGORY_CONFIG: Record<string, {
   gradient: [string, string];
   label: string;
 }> = {
-  rental: { icon: 'home', gradient: ['#1F7A5A', '#165B46'], label: 'Rentals' },
+  repair: { icon: 'construct', gradient: ['#1F7A5A', '#165B46'], label: 'Repair Services' },
   lifestyle: { icon: 'sparkles', gradient: ['#2E8B68', '#1F6B50'], label: 'Lifestyle' },
   business: { icon: 'briefcase', gradient: ['#35745E', '#245743'], label: 'Businesses' },
   land: { icon: 'map', gradient: ['#5B7F4A', '#42623A'], label: 'Lands' },

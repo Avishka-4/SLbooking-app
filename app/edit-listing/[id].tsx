@@ -10,7 +10,7 @@ import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../src/lib/theme';
-import { SL_DISTRICTS, PRICE_UNITS } from '../../src/lib/constants';
+import { SL_DISTRICTS, PRICE_UNITS, REPAIR_PRICE_UNITS, REPAIR_SERVICE_TYPES } from '../../src/lib/constants';
 import type { Listing } from '../../src/lib/types';
 
 export default function EditListingScreen() {
@@ -24,6 +24,10 @@ export default function EditListingScreen() {
   const [priceUnit, setPriceUnit] = useState('');
   const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
+  const [serviceType, setServiceType] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -33,17 +37,26 @@ export default function EditListingScreen() {
         setTitle(data.title);
         setDescription(data.description || '');
         setPrice(data.price == null ? '' : String(data.price));
-        setPriceUnit(data.price_unit || PRICE_UNITS[0]);
+        setPriceUnit(data.price_unit || (data.category === 'repair' ? REPAIR_PRICE_UNITS[0] : PRICE_UNITS[0]));
         setDistrict(data.district);
         setAddress(data.address || '');
+        setServiceType(data.repair?.service_type || '');
+        setTagline(data.repair?.tagline || '');
+        setContactPhone(data.repair?.contact_phone || data.contact_phone || data.host_phone || '');
+        setContactEmail(data.repair?.contact_email || data.contact_email || data.host_email || '');
       })
       .catch(() => Toast.show({ type: 'error', text1: 'Could not load listing' }))
       .finally(() => setLoading(false));
   }, [id]);
 
   const handleSave = async () => {
+    if (!listing) return;
     if (!title.trim() || !price || !district) {
       Toast.show({ type: 'error', text1: 'Please fill required fields' });
+      return;
+    }
+    if (listing.category === 'repair' && (!serviceType || !contactPhone.trim())) {
+      Toast.show({ type: 'error', text1: 'Service type and contact phone are required' });
       return;
     }
     setSaving(true);
@@ -55,6 +68,12 @@ export default function EditListingScreen() {
         price_unit: priceUnit,
         district,
         address: address.trim(),
+        ...(listing.category === 'repair' && {
+          service_type: serviceType,
+          tagline: tagline.trim(),
+          contact_phone: contactPhone.trim(),
+          contact_email: contactEmail.trim(),
+        }),
       });
       Toast.show({ type: 'success', text1: 'Listing updated!' });
       router.back();
@@ -79,6 +98,30 @@ export default function EditListingScreen() {
             onPress={() => onChange(opt)}
           >
             <Text style={[styles.chipText, value === opt && styles.chipTextActive]}>{opt}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
+  const OptionPickerRow = ({
+    label, options, value, onChange,
+  }: {
+    label: string;
+    options: ReadonlyArray<{ value: string; label: string }>;
+    value: string;
+    onChange: (value: string) => void;
+  }) => (
+    <View style={styles.pickerWrap}>
+      <Text style={styles.pickerLabel}>{label}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerRow}>
+        {options.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            style={[styles.chip, value === option.value && styles.chipActive]}
+            onPress={() => onChange(option.value)}
+          >
+            <Text style={[styles.chipText, value === option.value && styles.chipTextActive]}>{option.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -113,7 +156,12 @@ export default function EditListingScreen() {
               keyboardType="numeric"
               placeholder="0"
             />
-            <PickerRow label="Price Unit" options={PRICE_UNITS} value={priceUnit} onChange={setPriceUnit} />
+            <PickerRow
+              label="Price Unit"
+              options={listing.category === 'repair' ? REPAIR_PRICE_UNITS : PRICE_UNITS}
+              value={priceUnit}
+              onChange={setPriceUnit}
+            />
             <PickerRow label="District *" options={SL_DISTRICTS} value={district} onChange={setDistrict} />
             <Input
               label="Address"
@@ -121,6 +169,33 @@ export default function EditListingScreen() {
               onChangeText={setAddress}
               placeholder="Street address or landmark"
             />
+            {listing.category === 'repair' && (
+              <View style={styles.repairFields}>
+                <OptionPickerRow label="Type of Service *" options={REPAIR_SERVICE_TYPES} value={serviceType} onChange={setServiceType} />
+                <Input
+                  label="Tagline"
+                  value={tagline}
+                  onChangeText={setTagline}
+                  maxLength={200}
+                  placeholder="A short line about your repair service"
+                />
+                <Input
+                  label="Contact Phone *"
+                  value={contactPhone}
+                  onChangeText={setContactPhone}
+                  keyboardType="phone-pad"
+                  placeholder="+94 77 123 4567"
+                />
+                <Input
+                  label="Contact Email"
+                  value={contactEmail}
+                  onChangeText={setContactEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  placeholder="you@example.com"
+                />
+              </View>
+            )}
             <Button title="Save Changes" onPress={handleSave} loading={saving} fullWidth size="lg" />
           </View>
           <View style={{ height: 60 }} />
@@ -134,6 +209,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   scroll: { padding: Spacing.base },
   form: { gap: Spacing.md },
+  repairFields: { gap: Spacing.md },
   pickerWrap: { gap: 6 },
   pickerLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.medium, color: Colors.text.primary },
   pickerRow: { gap: 8 },

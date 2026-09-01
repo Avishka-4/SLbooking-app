@@ -2,7 +2,7 @@ import axios from 'axios';
 import { isSupportedCategory, resolveMediaUrl } from './config';
 import type {
   Conversation, Listing, ListingBusiness, ListingCategoryData, ListingLand,
-  ListingLifestyle, ListingRental, Message, Review, Story, StoryMedia,
+  ListingLifestyle, ListingRepair, Message, Review, Story, StoryMedia,
 } from './types';
 
 export class ApiError extends Error {
@@ -134,6 +134,7 @@ export function normalizeListing(raw: any): Listing {
     .map((image: any) => resolveMediaUrl(typeof image === 'string' ? image : image?.url))
     .filter(Boolean) as string[];
   const categoryData = (raw.category_data || raw[raw.category] || null) as ListingCategoryData | null;
+  const repairData = raw.category === 'repair' ? categoryData as ListingRepair | null : null;
   const owner = raw.owner || null;
 
   const listing: Listing = {
@@ -152,15 +153,16 @@ export function normalizeListing(raw: any): Listing {
     review_count: toNumber(raw.review_count),
     reviews: Array.isArray(raw.reviews) ? raw.reviews.map(normalizeReview) : [],
     host_name: raw.host_name ?? owner?.name ?? null,
-    host_phone: raw.host_phone ?? raw.contact_phone ?? null,
+    host_phone: raw.host_phone ?? raw.contact_phone ?? repairData?.contact_phone ?? null,
     host_email: raw.host_email ?? null,
     host_avatar: resolveMediaUrl(raw.host_avatar ?? owner?.avatar_url) ?? null,
     created_by_admin: Boolean(raw.created_by_admin),
-    contact_phone: raw.contact_phone ?? raw.host_phone ?? null,
+    contact_phone: raw.contact_phone ?? repairData?.contact_phone ?? raw.host_phone ?? null,
+    contact_email: raw.contact_email ?? repairData?.contact_email ?? raw.host_email ?? null,
     category_data: categoryData,
   };
 
-  if (raw.category === 'rental') listing.rental = categoryData as ListingRental || undefined;
+  if (raw.category === 'repair') listing.repair = categoryData as ListingRepair || undefined;
   if (raw.category === 'lifestyle') listing.lifestyle = categoryData as ListingLifestyle || undefined;
   if (raw.category === 'business') listing.business = categoryData as ListingBusiness || undefined;
   if (raw.category === 'land') listing.land = categoryData as ListingLand || undefined;

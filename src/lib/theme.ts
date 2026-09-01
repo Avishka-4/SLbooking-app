@@ -41,14 +41,14 @@ export const Colors = {
   tabInactive: '#87938E',
 
   categories: {
-    rental: '#1F7A5A',
+    repair: '#D97706',
     lifestyle: '#2E8B68',
     business: '#35745E',
     land: '#5B7F4A',
   },
 
   categoryBg: {
-    rental: '#DCEFE5',
+    repair: '#FEF3C7',
     lifestyle: '#DFF2E8',
     business: '#E2EFEA',
     land: '#E8F0DF',

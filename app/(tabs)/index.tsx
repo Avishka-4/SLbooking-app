@@ -23,7 +23,7 @@ const CATEGORY_GROUPS: Array<{
   subtitle: string;
   categories: ListingCategory[];
 }> = [
-  { title: 'Services', subtitle: 'Rentals & lifestyle services', categories: ['rental', 'lifestyle'] },
+  { title: 'Services', subtitle: 'Repair & lifestyle services', categories: ['repair', 'lifestyle'] },
   { title: 'Market', subtitle: 'Businesses & lands', categories: ['business', 'land'] },
 ];
 
@@ -192,7 +192,7 @@ export default function HomeScreen() {
             {/* Search */}
             <View style={styles.searchWrap}>
               <SearchBar
-                placeholder="Search rentals, lifestyle, businesses or lands..."
+                placeholder="Search repair services, lifestyle, businesses or lands..."
                 readOnly
                 onPress={() => { Haptics.selectionAsync(); router.push('/(tabs)/explore'); }}
               />

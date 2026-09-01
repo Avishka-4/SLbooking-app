@@ -22,7 +22,7 @@ const POLICIES = {
     intro: 'The mobile app is a public listing and communication service for SLbooking users.',
     sections: [
       ['Acceptable use', 'Provide accurate information, use only media you are allowed to publish, communicate respectfully and do not impersonate another person or business.'],
-      ['Marketplace scope', 'The app supports Rentals, Lifestyle, Businesses and Lands. It does not provide reservations, bookings, guest checkout or card payments. Agreements made directly with owners are between the involved users.'],
+      ['Marketplace scope', 'The app supports Repair Services, Lifestyle, Businesses and Lands. It does not provide reservations, bookings, guest checkout or card payments. Agreements made directly with owners are between the involved users.'],
       ['Content controls', 'You may edit or permanently delete your own listings and stories. SLbooking may suspend content that violates policies or applicable law.'],
       ['Administrator access', 'Administrator tools are website-only. Administrator accounts are rejected by the mobile app.'],
     ],

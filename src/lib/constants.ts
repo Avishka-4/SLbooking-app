@@ -11,10 +11,27 @@ export const PROVINCES = [
   'North Western', 'Sabaragamuwa', 'Southern', 'Uva', 'Western',
 ];
 
-export const PROPERTY_TYPES = [
-  'House', 'Apartment', 'Room', 'Villa', 'Studio',
-  'Annex', 'Land & Building', 'Commercial Space',
+export const REPAIR_SERVICE_TYPES = [
+  { value: 'plumbing', label: 'Plumbing' },
+  { value: 'electrical', label: 'Electrical' },
+  { value: 'ac_repair', label: 'AC Repair' },
+  { value: 'phone_electronics', label: 'Phone & Electronics' },
+  { value: 'vehicle_repair', label: 'Vehicle Repair' },
+  { value: 'furniture', label: 'Furniture Repair' },
+  { value: 'welding', label: 'Welding & Fabrication' },
+  { value: 'painting', label: 'Painting & Plastering' },
+  { value: 'roofing', label: 'Roofing & Waterproofing' },
+  { value: 'appliance', label: 'Appliance Repair' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+export const REPAIR_PRICE_UNITS = [
+  'per job', 'per hour', 'starting from', 'per visit', 'per day', 'negotiable',
 ];
+
+export function getRepairServiceLabel(value?: string | null): string {
+  return REPAIR_SERVICE_TYPES.find((service) => service.value === value)?.label || value || '';
+}
 
 export const LAND_TYPES = [
   'Agricultural', 'Commercial', 'Industrial',
@@ -43,14 +60,14 @@ export const LIFESTYLE_SERVICES = [
 ];
 
 export const CATEGORY_LABELS: Record<string, string> = {
-  rental: 'Rentals',
+  repair: 'Repair Services',
   lifestyle: 'Lifestyle',
   business: 'Businesses',
   land: 'Lands',
 };
 
 export const CATEGORY_ICONS: Record<string, string> = {
-  rental: 'home',
+  repair: 'construct',
   lifestyle: 'sparkles',
   business: 'briefcase',
   land: 'map',

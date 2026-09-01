@@ -12,9 +12,8 @@ export interface LocalAsset {
   file?: Blob;
 }
 
-export interface ListingRental {
-  property_type?: string; bedrooms?: number; bathrooms?: number; area_sqft?: number;
-  furnished?: boolean; parking?: boolean;
+export interface ListingRepair {
+  service_type?: string; tagline?: string; contact_phone?: string; contact_email?: string;
 }
 export interface ListingLifestyle { service_type?: string; availability?: string | Record<string, unknown> }
 export interface ListingBusiness {
@@ -22,7 +21,7 @@ export interface ListingBusiness {
   annual_revenue?: number; established_year?: number;
 }
 export interface ListingLand { land_type?: string; area_perches?: number; road_access?: boolean; deed_type?: string }
-export type ListingCategoryData = ListingRental | ListingLifestyle | ListingBusiness | ListingLand;
+export type ListingCategoryData = ListingRepair | ListingLifestyle | ListingBusiness | ListingLand;
 
 export interface Review {
   id: string; listing_id: string; reviewer_id: string; rating: number;
@@ -57,8 +56,9 @@ export interface Listing {
   host_avatar: string | null;
   created_by_admin: boolean;
   contact_phone: string | null;
+  contact_email: string | null;
   category_data: ListingCategoryData | null;
-  rental?: ListingRental;
+  repair?: ListingRepair;
   lifestyle?: ListingLifestyle;
   business?: ListingBusiness;
   land?: ListingLand;
@@ -67,8 +67,8 @@ export interface Listing {
 export interface ListingPayload {
   category: ListingCategory; title: string; description: string; price: number; price_unit: string;
   district: string; province: string; address: string; images: string[];
-  property_type?: string; bedrooms?: number; bathrooms?: number; area_sqft?: number;
-  furnished?: boolean; parking?: boolean; service_type?: string; availability?: string;
+  service_type?: string; availability?: string; tagline?: string;
+  contact_phone?: string; contact_email?: string;
   business_type?: string; industry?: string; employees?: number; annual_revenue?: number;
   established_year?: number; land_type?: string; area_perches?: number; road_access?: boolean; deed_type?: string;
 }
@@ -133,9 +133,9 @@ export interface SearchResult {
 
 export interface FilterOptions {
   category?: ListingCategory; district?: string; status?: ListingStatus | 'all'; q?: string;
-  user_id?: string; featured?: boolean; page?: number; limit?: number; property_type?: string;
-  bedrooms?: number; furnished?: boolean; land_type?: string; service_type?: string;
-  business_type?: string; min_price?: number; max_price?: number; min_rating?: number;
+  user_id?: string; featured?: boolean; page?: number; limit?: number; land_type?: string;
+  service_type?: string; business_type?: string; min_price?: number; max_price?: number;
+  min_rating?: number; tag?: string;
 }
 
 export interface CheckoutDraft {

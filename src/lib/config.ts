@@ -6,11 +6,11 @@ export const API_BASE_URL = configuredApiBaseUrl === 'https://slbooking.lk'
   ? 'https://www.slbooking.lk'
   : configuredApiBaseUrl;
 
-export const SUPPORTED_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
+export const SUPPORTED_CATEGORIES = ['repair', 'lifestyle', 'business', 'land'] as const;
 export type SupportedCategory = (typeof SUPPORTED_CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<SupportedCategory, string> = {
-  rental: 'Rentals',
+  repair: 'Repair Services',
   lifestyle: 'Lifestyle',
   business: 'Businesses',
   land: 'Lands',

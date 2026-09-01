@@ -17,8 +17,8 @@ import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import {
-  SL_DISTRICTS, PROVINCES, PRICE_UNITS, PROPERTY_TYPES, LAND_TYPES,
-  DEED_TYPES, LIFESTYLE_SERVICES, BUSINESS_TYPES, INDUSTRIES, CATEGORY_LABELS,
+  SL_DISTRICTS, PROVINCES, PRICE_UNITS, REPAIR_PRICE_UNITS, REPAIR_SERVICE_TYPES,
+  LAND_TYPES, DEED_TYPES, LIFESTYLE_SERVICES, BUSINESS_TYPES, INDUSTRIES, CATEGORY_LABELS,
 } from '../../src/lib/constants';
 import type { ListingCategory, ListingPayload } from '../../src/lib/types';
 
@@ -35,6 +35,32 @@ const Picker = ({
           onPress={() => onChange(value === opt ? '' : opt)}
         >
           <Text style={[pickerStyles.chipText, value === opt && pickerStyles.chipTextActive]}>{opt}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  </View>
+);
+
+const OptionPicker = ({
+  label, options, value, onChange,
+}: {
+  label: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  value: string;
+  onChange: (value: string) => void;
+}) => (
+  <View style={pickerStyles.wrap}>
+    <Text style={pickerStyles.label}>{label}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={pickerStyles.row}>
+      {options.map((option) => (
+        <TouchableOpacity
+          key={option.value}
+          style={[pickerStyles.chip, value === option.value && pickerStyles.chipActive]}
+          onPress={() => onChange(value === option.value ? '' : option.value)}
+        >
+          <Text style={[pickerStyles.chipText, value === option.value && pickerStyles.chipTextActive]}>
+            {option.label}
+          </Text>
         </TouchableOpacity>
       ))}
     </ScrollView>
@@ -59,13 +85,14 @@ export default function CreateListingScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
   const { user } = useAuth();
   const categorySupported = isSupportedCategory(category);
-  const cat: ListingCategory = categorySupported ? category : 'rental';
+  const cat: ListingCategory = categorySupported ? category : 'repair';
+  const priceUnits = cat === 'repair' ? REPAIR_PRICE_UNITS : PRICE_UNITS;
 
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [priceUnit, setPriceUnit] = useState(PRICE_UNITS[0]);
+  const [priceUnit, setPriceUnit] = useState(priceUnits[0]);
   const [district, setDistrict] = useState('');
   const [province, setProvince] = useState('');
   const [address, setAddress] = useState('');
@@ -73,13 +100,6 @@ export default function CreateListingScreen() {
   const [uploadingImages, setUploadingImages] = useState(false);
 
   // Category-specific fields
-  const [propertyType, setPropertyType] = useState('');
-  const [bedrooms, setBedrooms] = useState('');
-  const [bathrooms, setBathrooms] = useState('');
-  const [areaSqft, setAreaSqft] = useState('');
-  const [furnished, setFurnished] = useState(false);
-  const [parking, setParking] = useState(false);
-
   const [landType, setLandType] = useState('');
   const [areaPerches, setAreaPerches] = useState('');
   const [roadAccess, setRoadAccess] = useState(false);
@@ -87,6 +107,9 @@ export default function CreateListingScreen() {
 
   const [serviceType, setServiceType] = useState('');
   const [availability, setAvailability] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [contactPhone, setContactPhone] = useState(user?.phone || '');
+  const [contactEmail, setContactEmail] = useState(user?.email || '');
 
   const [businessType, setBusinessType] = useState('');
   const [industry, setIndustry] = useState('');
@@ -112,7 +135,7 @@ export default function CreateListingScreen() {
         <View style={styles.authPrompt}>
           <Ionicons name="alert-circle-outline" size={48} color={Colors.warning} />
           <Text style={styles.authTitle}>This category is not available in the mobile app.</Text>
-          <Text style={styles.hint}>Choose Rentals, Lifestyle, Businesses or Lands.</Text>
+          <Text style={styles.hint}>Choose Repair Services, Lifestyle, Businesses or Lands.</Text>
           <Button title="Browse Categories" onPress={() => router.replace('/(tabs)/explore')} />
         </View>
       </SafeAreaView>
@@ -170,6 +193,14 @@ export default function CreateListingScreen() {
     if (!province) { Toast.show({ type: 'error', text1: 'Province is required' }); return; }
     if (!description.trim()) { Toast.show({ type: 'error', text1: 'Description is required' }); return; }
     if (images.length === 0) { Toast.show({ type: 'error', text1: 'Add at least one listing photo' }); return; }
+    if (cat === 'repair' && !serviceType) {
+      Toast.show({ type: 'error', text1: 'Select a repair service type' });
+      return;
+    }
+    if (cat === 'repair' && !contactPhone.trim()) {
+      Toast.show({ type: 'error', text1: 'Contact phone is required' });
+      return;
+    }
 
     setLoading(true);
     try {
@@ -189,13 +220,11 @@ export default function CreateListingScreen() {
         images: imageUrls,
       };
 
-      if (cat === 'rental') {
-        payload.property_type = propertyType;
-        payload.bedrooms = parseInt(bedrooms) || 0;
-        payload.bathrooms = parseInt(bathrooms) || 0;
-        payload.area_sqft = parseFloat(areaSqft) || 0;
-        payload.furnished = furnished;
-        payload.parking = parking;
+      if (cat === 'repair') {
+        payload.service_type = serviceType;
+        payload.tagline = tagline.trim();
+        payload.contact_phone = contactPhone.trim();
+        payload.contact_email = contactEmail.trim();
       } else if (cat === 'land') {
         payload.land_type = landType;
         payload.area_perches = parseFloat(areaPerches) || 0;
@@ -282,9 +311,18 @@ export default function CreateListingScreen() {
               label="Title"
               value={title}
               onChangeText={setTitle}
-              placeholder={`e.g., Modern 3-bedroom apartment in Colombo 7`}
+              placeholder={cat === 'repair' ? 'e.g., Professional AC Repair & Servicing' : 'Enter a clear listing title'}
               maxLength={200}
             />
+            {cat === 'repair' && (
+              <Input
+                label="Tagline"
+                value={tagline}
+                onChangeText={setTagline}
+                placeholder="e.g., Fast, certified and affordable same-day service"
+                maxLength={200}
+              />
+            )}
             <Input
               label="Description"
               value={description}
@@ -307,7 +345,7 @@ export default function CreateListingScreen() {
               placeholder="0"
               leftIcon={<Text style={styles.currency}>Rs.</Text>}
             />
-            <Picker label="Price Unit" options={PRICE_UNITS} value={priceUnit} onChange={setPriceUnit} />
+            <Picker label="Price Unit" options={priceUnits} value={priceUnit} onChange={setPriceUnit} />
           </View>
 
           {/* Location */}
@@ -324,21 +362,25 @@ export default function CreateListingScreen() {
           </View>
 
           {/* Category-specific */}
-          {cat === 'rental' && (
+          {cat === 'repair' && (
             <View style={styles.section}>
-              <SectionTitle label="Property Details" />
-              <Picker label="Property Type" options={PROPERTY_TYPES} value={propertyType} onChange={setPropertyType} />
-              <View style={styles.row2}>
-                <View style={{ flex: 1 }}>
-                  <Input label="Bedrooms" value={bedrooms} onChangeText={setBedrooms} keyboardType="numeric" placeholder="0" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Input label="Bathrooms" value={bathrooms} onChangeText={setBathrooms} keyboardType="numeric" placeholder="0" />
-                </View>
-              </View>
-              <Input label="Area (sqft)" value={areaSqft} onChangeText={setAreaSqft} keyboardType="numeric" placeholder="0" />
-              <Toggle label="Furnished" value={furnished} onChange={setFurnished} />
-              <Toggle label="Parking Available" value={parking} onChange={setParking} />
+              <SectionTitle label="Repair Service Details" />
+              <OptionPicker label="Type of Service *" options={REPAIR_SERVICE_TYPES} value={serviceType} onChange={setServiceType} />
+              <Input
+                label="Contact Phone *"
+                value={contactPhone}
+                onChangeText={setContactPhone}
+                keyboardType="phone-pad"
+                placeholder="+94 77 123 4567"
+              />
+              <Input
+                label="Contact Email"
+                value={contactEmail}
+                onChangeText={setContactEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="you@example.com"
+              />
             </View>
           )}
 

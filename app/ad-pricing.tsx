@@ -33,7 +33,7 @@ type ListingPriceGroup = {
 
 const LISTING_PACKAGES: ListingPriceGroup[] = [
   {
-    title: 'Rentals & Lifestyle Services',
+    title: 'Repair & Lifestyle Services',
     subtitle: 'The same rates apply to both service categories.',
     icon: 'sparkles-outline',
     plans: [

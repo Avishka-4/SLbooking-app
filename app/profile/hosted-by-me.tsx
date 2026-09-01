@@ -148,7 +148,7 @@ export default function HostedByMeScreen() {
               <Text style={styles.count}>
                 {listings.length > 0
                   ? `${listings.length} hosted listing${listings.length !== 1 ? 's' : ''}`
-                  : 'Post in Rentals, Lifestyle, Businesses or Lands'}
+                  : 'Post in Repair Services, Lifestyle, Businesses or Lands'}
               </Text>
             </View>
             <TouchableOpacity
