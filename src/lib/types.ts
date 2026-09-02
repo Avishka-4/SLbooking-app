@@ -46,6 +46,7 @@ export interface Listing {
   created_at: string;
   updated_at: string;
   images: string[];
+  videos: string[];
   avg_rating: number;
   review_count: number;
   reviews?: Review[];

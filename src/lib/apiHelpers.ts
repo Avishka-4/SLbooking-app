@@ -129,10 +129,29 @@ function normalizeReview(raw: any): Review {
 
 export function normalizeListing(raw: any): Listing {
   if (!isSupportedCategory(raw?.category)) throw new ApiError('This listing category is not supported in the mobile app.');
+
+  // Split raw.images into separate images and videos arrays by file extension.
   const imageSource = Array.isArray(raw.images) ? raw.images : [];
-  const images = imageSource
-    .map((image: any) => resolveMediaUrl(typeof image === 'string' ? image : image?.url))
-    .filter(Boolean) as string[];
+  const images: string[] = [];
+  const videos: string[] = [];
+  for (const item of imageSource) {
+    const rawUrl = typeof item === 'string' ? item : (item?.url ?? '');
+    const url = resolveMediaUrl(rawUrl);
+    if (!url) continue;
+    if (/\.(mp4|mov|webm|avi)(\/?[?#]|$)/i.test(rawUrl)) {
+      videos.push(url);
+    } else {
+      images.push(url);
+    }
+  }
+  // Also pick up any videos the backend sends in a separate raw.videos field.
+  const extraVideos = Array.isArray(raw.videos) ? raw.videos : [];
+  for (const item of extraVideos) {
+    const rawUrl = typeof item === 'string' ? item : (item?.url ?? '');
+    const url = resolveMediaUrl(rawUrl);
+    if (url && !videos.includes(url)) videos.push(url);
+  }
+
   const categoryData = (raw.category_data || raw[raw.category] || null) as ListingCategoryData | null;
   const repairData = raw.category === 'repair' ? categoryData as ListingRepair | null : null;
   const owner = raw.owner || null;
@@ -149,6 +168,7 @@ export function normalizeListing(raw: any): Listing {
     expires_at: raw.expires_at ?? null,
     view_count: toNumber(raw.view_count),
     images,
+    videos,
     avg_rating: toNumber(raw.avg_rating),
     review_count: toNumber(raw.review_count),
     reviews: Array.isArray(raw.reviews) ? raw.reviews.map(normalizeReview) : [],

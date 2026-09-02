@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import Toast from 'react-native-toast-message';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../src/lib/mobileApi';
@@ -25,42 +26,69 @@ import { formatDistanceToNow, format } from 'date-fns';
 
 const { width } = Dimensions.get('window');
 
-function PostImageCarousel({ images }: { images: string[] }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const imageHeight = Math.min(width, 520);
+// A single video cell inside the carousel — must be its own component so the hook is valid.
+function CarouselVideoCell({ url, height }: { url: string; height: number }) {
+  const player = useVideoPlayer(url);
+  return (
+    <View style={{ width, height, backgroundColor: '#0B1511', justifyContent: 'center' }}>
+      <VideoView
+        player={player}
+        style={{ width, height }}
+        nativeControls
+        contentFit="contain"
+      />
+      {/* Video badge */}
+      <View style={styles.videoBadge} pointerEvents="none">
+        <Ionicons name="videocam" size={13} color="#fff" />
+        <Text style={styles.videoBadgeText}>VIDEO</Text>
+      </View>
+    </View>
+  );
+}
 
-  if (!images.length) {
+type MediaItem = { url: string; type: 'image' | 'video' };
+
+/** Unified carousel that shows images AND videos in a single swipeable strip. */
+function PostMediaCarousel({ media }: { media: MediaItem[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const mediaHeight = Math.min(width, 520);
+
+  if (!media.length) {
     return (
-      <View style={[styles.imagePlaceholder, { height: imageHeight }]}>
+      <View style={[styles.imagePlaceholder, { height: mediaHeight }]}>
         <Ionicons name="image-outline" size={54} color={Colors.primaryLight} />
-        <Text style={styles.imagePlaceholderText}>No images available</Text>
+        <Text style={styles.imagePlaceholderText}>No media available</Text>
       </View>
     );
   }
 
   return (
-    <View style={[styles.carousel, { height: imageHeight }]}>
+    <View style={[styles.carousel, { height: mediaHeight }]}>
       <FlatList
-        data={images}
+        data={media}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        keyExtractor={(_, index) => String(index)}
+        keyExtractor={(item, index) => `${item.url}-${index}`}
         onMomentumScrollEnd={(event) => {
           setActiveIndex(Math.round(event.nativeEvent.contentOffset.x / width));
         }}
-        renderItem={({ item }) => (
-          <Image
-            source={{ uri: item }}
-            style={{ width, height: imageHeight }}
-            contentFit="cover"
-            transition={180}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.type === 'video' ? (
+            <CarouselVideoCell url={item.url} height={mediaHeight} />
+          ) : (
+            <Image
+              source={{ uri: item.url }}
+              style={{ width, height: mediaHeight }}
+              contentFit="cover"
+              transition={180}
+            />
+          )
+        }
       />
-      {images.length > 1 && (
+      {media.length > 1 && (
         <View style={styles.imageCounter}>
-          <Text style={styles.imageCounterText}>{activeIndex + 1}/{images.length}</Text>
+          <Text style={styles.imageCounterText}>{activeIndex + 1}/{media.length}</Text>
         </View>
       )}
     </View>
@@ -102,6 +130,12 @@ export default function ListingDetailScreen() {
 
   const liked = isLiked(listing.id);
   const images = listing.images || [];
+  const videos = listing.videos || [];
+  // Combine into one unified media array: images first, then videos.
+  const media: MediaItem[] = [
+    ...images.map((url) => ({ url, type: 'image' as const })),
+    ...videos.map((url) => ({ url, type: 'video' as const })),
+  ];
   const rawPriceUnit = listing.price_unit?.trim() || '';
   const priceUnit = rawPriceUnit ? `/${rawPriceUnit.replace(/^per\s+/i, '')}` : '';
   const contactPhone = listing.repair?.contact_phone || listing.contact_phone || listing.host_phone;
@@ -260,7 +294,7 @@ export default function ListingDetailScreen() {
             )}
           </TouchableOpacity>
 
-          <PostImageCarousel images={images} />
+          <PostMediaCarousel media={media} />
 
           <View style={styles.postActions}>
             <View style={styles.postActionsLeft}>
@@ -343,6 +377,7 @@ export default function ListingDetailScreen() {
               <Text style={styles.expiryText}>{listing.status === 'expired' ? 'Expired' : 'Active until'} {format(new Date(listing.expires_at), 'MMM d, yyyy')}</Text>
             </View>
           )}
+
 
           {/* Description */}
           <View style={styles.card}>
@@ -573,6 +608,18 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryDarker,
   },
   imagePlaceholderText: { fontSize: FontSize.sm, color: Colors.primaryLight, fontWeight: FontWeight.medium },
+  videoSectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  videoItem: {
+    width: '100%', height: 220, borderRadius: Radius.md,
+    backgroundColor: Colors.primaryDarker, marginTop: 6,
+  },
+  videoBadge: {
+    position: 'absolute', bottom: 10, left: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: Radius.full, paddingHorizontal: 10, paddingVertical: 5,
+  },
+  videoBadgeText: { color: '#fff', fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5 },
   imageCounter: {
     position: 'absolute', top: 12, right: 12,
     minWidth: 44, alignItems: 'center',
