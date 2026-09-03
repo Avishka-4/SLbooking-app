@@ -16,6 +16,12 @@ import { EmptyState } from '../../src/components/EmptyState';
 import { SkeletonCard } from '../../src/components/ui/LoadingSpinner';
 import { Button } from '../../src/components/ui/Button';
 import { SponsoredAdCard } from '../../src/components/SponsoredAdCard';
+import {
+  ITEMS_PER_PAGE,
+  interleaveAds,
+  regenerateAdOffset,
+  fetchAds,
+} from '../../src/lib/adUtils';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Listing, ListingCategory, FilterOptions, SponsoredAd } from '../../src/lib/types';
 import { isSupportedCategory } from '../../src/lib/config';
@@ -165,6 +171,7 @@ export default function ExploreScreen() {
   const routeCategory = isSupportedCategory(params.category) ? params.category : '';
   const [listings, setListings] = useState<Listing[]>([]);
   const [ads, setAds] = useState<SponsoredAd[]>([]);
+  const [adRevision, setAdRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -295,7 +302,7 @@ export default function ExploreScreen() {
     ...(params.featured === 'true' && { featured: true }),
     ...filters,
     page: pg,
-    limit: 20,
+    limit: ITEMS_PER_PAGE,
   }), [activeCategory, district, search, filters, params.featured]);
 
   const loadListings = useCallback(async (pg = 1, append = false) => {
@@ -320,7 +327,7 @@ export default function ExploreScreen() {
         serverTotal = response.meta.total;
         matches.push(...response.data.filter((listing) => matchesClientFilters(listing, filters)));
         serverPage += 1;
-      } while (shouldScanPages && matches.length < 20 && serverPage <= serverPages);
+      } while (shouldScanPages && matches.length < ITEMS_PER_PAGE && serverPage <= serverPages);
 
       const lastScannedPage = serverPage - 1;
       setListings((previous) => {
@@ -338,20 +345,18 @@ export default function ExploreScreen() {
   }, [activeCategory, buildParams, filters]);
 
   useEffect(() => { loadListings(1); }, [activeCategory, district, search, filters]);
-  useEffect(() => { api.ads.getAll().then(setAds).catch(() => setAds([])); }, []);
+  useEffect(() => { fetchAds().then(setAds).catch(() => setAds([])); }, []);
 
   const feedItems = React.useMemo(() => {
-    const result: Array<{ kind: 'listing'; value: Listing } | { kind: 'ad'; value: SponsoredAd }> = [];
-    listings.forEach((listing, index) => {
-      result.push({ kind: 'listing', value: listing });
-      if ((index + 1) % 5 === 0 && ads.length) result.push({ kind: 'ad', value: ads[Math.floor(index / 5) % ads.length] });
-    });
-    return result;
-  }, [listings, ads]);
+    return interleaveAds(listings, ads);
+  }, [listings, ads, adRevision]);
 
   const onRefresh = () => {
     Haptics.selectionAsync();
+    regenerateAdOffset();
+    setAdRevision((prev) => prev + 1);
     setRefreshing(true);
+    fetchAds(true).then(setAds).catch(() => {});
     loadListings(1);
   };
   const loadMore = () => { if (!loadingMore && hasMore) loadListings(page + 1, true); };

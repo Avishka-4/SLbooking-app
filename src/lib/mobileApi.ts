@@ -395,7 +395,12 @@ export const api = {
   },
 
   ads: {
-    async getAll() { return asArray((await client.get('/api/ads')).data).map(normalizeAd); },
+    async getAll() {
+      // Pass status=active so the server only returns approved ads — matching
+      // the website's behaviour. Filter client-side too as a safety net.
+      const rows = asArray((await client.get('/api/ads', { params: { status: 'active' } })).data).map(normalizeAd);
+      return rows.filter((ad) => !ad.status || ad.status === 'active');
+    },
     async getMine() { return asArray((await client.get('/api/ads/mine')).data).map(normalizeAd); },
     async create(payload: Pick<SponsoredAd, 'headline' | 'description' | 'image_url' | 'cta_text' | 'advertiser_name' | 'category' | 'link'>) {
       const data = unwrap<any>((await client.post('/api/ads', payload)).data);
