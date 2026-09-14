@@ -19,7 +19,7 @@ export const CATEGORY_LABELS: Record<SupportedCategory, string> = {
 export const SUPPORT = {
   whatsappDisplay: '077 8273163',
   whatsappUrl: 'https://wa.me/94778273163',
-  email: 'slbooking.lk@gmail.com',
+  email: 'contact@slbooking.lk',
   address: 'No. 230/B, Bishop Watha Madha Para,\nBandirippuwa, Lunuwila',
   hours: 'Monday–Friday, 9 AM–6 PM',
 } as const;
@@ -38,11 +38,6 @@ export function resolveMediaUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   return `${API_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`;
-}
-
-export function googleMapsSearchUrl(address?: string | null, district?: string | null): string {
-  const location = [address, district, 'Sri Lanka'].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
 }
 
 export function assertPublicApiPath(path: string): void {

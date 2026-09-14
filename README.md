@@ -29,9 +29,15 @@ Set `EXPO_PUBLIC_API_URL` only when testing against another compatible Next.js A
 
 ## Important release limits
 
-- Google login uses the secure `slbooking://auth/callback` deep link, PKCE/state validation and the website's one-time mobile cookie exchange. Password-reset completion remains unavailable until its mobile deep-link callback is added.
+- Google login uses the secure `slbooking://auth/callback` deep link, PKCE/state validation and the website's one-time mobile cookie exchange. Password resets are requested in the app through the website API; users complete the reset using the website email link and return to the app to sign in. Native reset completion still requires a mobile deep-link callback.
 - Listing and sponsored-ad approval remains in the website admin portal; the app only displays returned payment/ad statuses.
 - Messaging polls REST endpoints and has no real-time presence, delivery indicators or push notifications.
 - The app intentionally contains no admin, vehicle, tutoring, reservation, booking, guest-checkout, card-payment, ticket, dispute or cancellation-management flows.
 
 See [MOBILE_RELEASE_CHECKLIST.md](./MOBILE_RELEASE_CHECKLIST.md) for server-side blockers that must be resolved before production release.
+
+## Listing locations and email
+
+All four listing categories require a listing address and an HTTPS Google Maps pin link when creating or editing. The app uses the website's `google_maps_url` field in listing POST/PATCH requests and normalizes it in listing responses, including administrator-created listings. Public detail screens display a map button that opens the saved link without rendering the URL. Older listings without a valid pin show their address and an unavailable-pin message until an owner or website administrator adds one.
+
+Support and email guidance use `contact@slbooking.lk`. Automated verification, password-reset and notification email delivery is controlled by the shared website backend. The app uses the existing authentication endpoints and does not set the sender or contain AWS credentials. The website's sender change applies to app-triggered emails through that backend; actual delivery and From headers must be checked in a received email.

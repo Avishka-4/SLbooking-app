@@ -14,6 +14,8 @@ import { Storage } from '../../src/lib/storage';
 import { isSupportedCategory } from '../../src/lib/config';
 import { useAuth } from '../../src/context/AuthContext';
 import { Input } from '../../src/components/ui/Input';
+import { ListingLocationFields } from '../../src/components/ListingLocationFields';
+import { googleMapsUrlError } from '../../src/lib/listingLocation';
 import { Button } from '../../src/components/ui/Button';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import {
@@ -96,6 +98,8 @@ export default function CreateListingScreen() {
   const [district, setDistrict] = useState('');
   const [province, setProvince] = useState('');
   const [address, setAddress] = useState('');
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [locationAttempted, setLocationAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
 
@@ -182,6 +186,9 @@ export default function CreateListingScreen() {
   };
 
   const handleSubmit = async () => {
+    setLocationAttempted(true);
+    const locationError = !address.trim() ? 'Listing address is required.' : googleMapsUrlError(mapsUrl);
+    if (locationError) { Toast.show({ type: 'error', text1: locationError }); return; }
     if (!title.trim()) { Toast.show({ type: 'error', text1: 'Title is required' }); return; }
     const normalizedPrice = price.replace(/,/g, '').trim();
     const numericPrice = Number(normalizedPrice);
@@ -217,6 +224,7 @@ export default function CreateListingScreen() {
         district,
         province,
         address: address.trim(),
+        google_maps_url: mapsUrl.trim(),
         images: imageUrls,
       };
 
@@ -353,11 +361,13 @@ export default function CreateListingScreen() {
             <SectionTitle label="Location" />
             <Picker label="District *" options={SL_DISTRICTS} value={district} onChange={setDistrict} />
             <Picker label="Province *" options={PROVINCES} value={province} onChange={setProvince} />
-            <Input
-              label="Address"
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Street address or landmark"
+            <ListingLocationFields
+              address={address}
+              onAddressChange={setAddress}
+              mapsUrl={mapsUrl}
+              onMapsUrlChange={setMapsUrl}
+              addressError={locationAttempted && !address.trim() ? 'Listing address is required.' : undefined}
+              mapsError={locationAttempted ? googleMapsUrlError(mapsUrl) : undefined}
             />
           </View>
 

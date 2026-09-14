@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { api } from '../../src/lib/mobileApi';
+import { SUPPORT } from '../../src/lib/config';
 import { Button } from '../../src/components/ui/Button';
 import { useAuth } from '../../src/context/AuthContext';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
@@ -76,6 +77,7 @@ export default function VerifyEmailScreen() {
           <Text style={styles.desc}>
             We sent a 6-digit code to your email address. Enter it below to verify.
           </Text>
+          <Text style={styles.desc}>Look for an email from {SUPPORT.email}. Check your spam folder too.</Text>
 
           <View style={styles.otpRow}>
             {code.map((digit, i) => (

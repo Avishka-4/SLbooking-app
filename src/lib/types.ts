@@ -39,6 +39,7 @@ export interface Listing {
   district: string;
   province: string;
   address: string | null;
+  google_maps_url: string | null;
   status: ListingStatus;
   is_featured: boolean;
   expires_at: string | null;
@@ -67,7 +68,7 @@ export interface Listing {
 
 export interface ListingPayload {
   category: ListingCategory; title: string; description: string; price: number; price_unit: string;
-  district: string; province: string; address: string; images: string[];
+  district: string; province: string; address: string; google_maps_url: string; images: string[];
   service_type?: string; availability?: string; tagline?: string;
   contact_phone?: string; contact_email?: string;
   business_type?: string; industry?: string; employees?: number; annual_revenue?: number;

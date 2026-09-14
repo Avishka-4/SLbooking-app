@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Share, Linking, Alert, TextInput, Dimensions, FlatList,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,7 +21,6 @@ import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../src/lib/theme';
 import type { Listing, Review } from '../../src/lib/types';
 import { CATEGORY_LABELS, getRepairServiceLabel } from '../../src/lib/constants';
-import { googleMapsSearchUrl } from '../../src/lib/config';
 import { formatDistanceToNow, format } from 'date-fns';
 
 const { width } = Dimensions.get('window');
@@ -123,7 +122,8 @@ export default function ListingDetailScreen() {
     }
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  // Reload when returning from editing so the map opens the newly saved pin.
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   if (loading) return <LoadingSpinner fullScreen />;
   if (!listing) return null;
@@ -176,8 +176,13 @@ export default function ListingDetailScreen() {
     });
   };
 
-  const handleMapPress = () => {
-    Linking.openURL(googleMapsSearchUrl(listing.address, listing.district));
+  const handleMapPress = async () => {
+    if (!listing.google_maps_url) return;
+    try {
+      await Linking.openURL(listing.google_maps_url);
+    } catch {
+      Toast.show({ type: 'error', text1: 'Could not open Google Maps', text2: 'Please try again.' });
+    }
   };
 
   const handleReportDelete = () => {
@@ -357,17 +362,26 @@ export default function ListingDetailScreen() {
           </View>
 
           {/* Location */}
-          <TouchableOpacity style={styles.locationCard} onPress={handleMapPress}>
+          <TouchableOpacity
+            style={styles.locationCard}
+            onPress={handleMapPress}
+            disabled={!listing.google_maps_url}
+            accessibilityRole={listing.google_maps_url ? 'link' : 'text'}
+            accessibilityLabel={`${[listing.address, listing.district, listing.province].filter(Boolean).join(', ')}. ${listing.google_maps_url ? 'Open exact location in Google Maps' : 'Exact pin not provided'}`}
+          >
             <LinearGradient colors={[Colors.primaryLighter, Colors.surface]} style={styles.locationInner}>
               <Ionicons name="location" size={20} color={Colors.primary} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.locationDistrict}>{listing.district}, {listing.province}</Text>
                 {listing.address && <Text style={styles.locationAddress}>{listing.address}</Text>}
+                {!listing.google_maps_url && <Text style={styles.locationAddress}>Exact pin not provided</Text>}
               </View>
-              <View style={styles.mapBtn}>
-                <Ionicons name="map-outline" size={16} color={Colors.primary} />
-                <Text style={styles.mapBtnText}>Map</Text>
-              </View>
+              {!!listing.google_maps_url && (
+                <View style={styles.mapBtn}>
+                  <Ionicons name="map-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.mapBtnText}>Map</Text>
+                </View>
+              )}
             </LinearGradient>
           </TouchableOpacity>
 

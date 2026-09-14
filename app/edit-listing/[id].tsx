@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { api } from '../../src/lib/mobileApi';
 import { Input } from '../../src/components/ui/Input';
+import { ListingLocationFields } from '../../src/components/ListingLocationFields';
+import { googleMapsUrlError } from '../../src/lib/listingLocation';
 import { Button } from '../../src/components/ui/Button';
 import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../src/lib/theme';
@@ -24,6 +26,8 @@ export default function EditListingScreen() {
   const [priceUnit, setPriceUnit] = useState('');
   const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [locationAttempted, setLocationAttempted] = useState(false);
   const [serviceType, setServiceType] = useState('');
   const [tagline, setTagline] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -40,6 +44,7 @@ export default function EditListingScreen() {
         setPriceUnit(data.price_unit || (data.category === 'repair' ? REPAIR_PRICE_UNITS[0] : PRICE_UNITS[0]));
         setDistrict(data.district);
         setAddress(data.address || '');
+        setMapsUrl(data.google_maps_url || '');
         setServiceType(data.repair?.service_type || '');
         setTagline(data.repair?.tagline || '');
         setContactPhone(data.repair?.contact_phone || data.contact_phone || data.host_phone || '');
@@ -51,6 +56,9 @@ export default function EditListingScreen() {
 
   const handleSave = async () => {
     if (!listing) return;
+    setLocationAttempted(true);
+    const locationError = !address.trim() ? 'Listing address is required.' : googleMapsUrlError(mapsUrl);
+    if (locationError) { Toast.show({ type: 'error', text1: locationError }); return; }
     if (!title.trim() || !price || !district) {
       Toast.show({ type: 'error', text1: 'Please fill required fields' });
       return;
@@ -68,6 +76,7 @@ export default function EditListingScreen() {
         price_unit: priceUnit,
         district,
         address: address.trim(),
+        google_maps_url: mapsUrl.trim(),
         ...(listing.category === 'repair' && {
           service_type: serviceType,
           tagline: tagline.trim(),
@@ -163,11 +172,13 @@ export default function EditListingScreen() {
               onChange={setPriceUnit}
             />
             <PickerRow label="District *" options={SL_DISTRICTS} value={district} onChange={setDistrict} />
-            <Input
-              label="Address"
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Street address or landmark"
+            <ListingLocationFields
+              address={address}
+              onAddressChange={setAddress}
+              mapsUrl={mapsUrl}
+              onMapsUrlChange={setMapsUrl}
+              addressError={locationAttempted && !address.trim() ? 'Listing address is required.' : undefined}
+              mapsError={locationAttempted ? googleMapsUrlError(mapsUrl) : undefined}
             />
             {listing.category === 'repair' && (
               <View style={styles.repairFields}>

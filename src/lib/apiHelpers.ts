@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { isSupportedCategory, resolveMediaUrl } from './config';
+import { normalizeGoogleMapsUrl } from './listingLocation';
 import type {
   Conversation, Listing, ListingBusiness, ListingCategoryData, ListingLand,
   ListingLifestyle, ListingRepair, Message, Review, Story, StoryMedia,
@@ -164,6 +165,7 @@ export function normalizeListing(raw: any): Listing {
     price_unit: raw.price_unit ?? null,
     province: raw.province || '',
     address: raw.address ?? null,
+    google_maps_url: normalizeGoogleMapsUrl(raw.google_maps_url),
     is_featured: Boolean(raw.is_featured),
     expires_at: raw.expires_at ?? null,
     view_count: toNumber(raw.view_count),
